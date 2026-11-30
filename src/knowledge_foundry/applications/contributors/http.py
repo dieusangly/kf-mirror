@@ -9,7 +9,7 @@ import json
 from pathlib import Path
 import re
 import sqlite3
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 from knowledge_foundry.shared.paths import REPOSITORY_ROOT as ROOT
 from knowledge_foundry.storage.accounts import Accounts, LoginLimited, SESSION_SECONDS, connect, manageable
@@ -23,6 +23,7 @@ APP_DIR = ROOT / 'apps/contributors'
 ASSETS = {
     '/': ('index.html', 'text/html; charset=utf-8'),
     '/styles.css': ('styles.css', 'text/css; charset=utf-8'),
+    '/foundry.js': ('foundry.js', 'text/javascript; charset=utf-8'),
     '/app.js': ('app.js', 'text/javascript; charset=utf-8'),
 }
 
@@ -106,8 +107,35 @@ class ContributorHandler(BaseHTTPRequestHandler):
             self.send_json({'user': user})
         elif user is None:
             self.require_login()
+        elif route.startswith('/api/foundry'):
+            foundry = getattr(self.server, 'foundry', None)
+            if foundry is None:
+                self.send_json({'error': 'Inventaire indisponible.'}, HTTPStatus.NOT_FOUND)
+                return
+            try:
+                if route == '/api/foundry':
+                    result = foundry.summary(user)
+                elif re.fullmatch(r'/api/foundry/documents/[0-9]{1,18}', route):
+                    name, content = foundry.document(user, int(route.split('/')[-1]))
+                    self.send_bytes(content, 'application/octet-stream', headers=(
+                        ('Content-Disposition', f"attachment; filename*=UTF-8''{quote(name, safe='')}"),
+                    ))
+                    return
+                elif route.startswith('/api/foundry/records/'):
+                    result = foundry.record(user, unquote(route.split('/')[-1]))
+                else:
+                    raise KeyError(route)
+            except PermissionError as error:
+                self.send_json({'error': str(error)}, HTTPStatus.FORBIDDEN)
+            except KeyError:
+                self.send_json({'error': 'Version introuvable.'}, HTTPStatus.NOT_FOUND)
+            else:
+                self.send_json(result)
         elif route == '/api/catalog':
-            self.send_json(self.server.catalog)
+            catalog = self.server.catalog
+            if foundry := getattr(self.server, 'foundry', None):
+                catalog = catalog | {'foundry': foundry.store.permitted(user)}
+            self.send_json(catalog)
         elif route == '/api/contributions':
             self.send_json(self.server.contributions.list(user))
         elif route == '/api/history':
@@ -130,6 +158,9 @@ class ContributorHandler(BaseHTTPRequestHandler):
         kind = {'/api/sources': 'source', '/api/reviews': 'review', '/api/typologies': 'typology',
                 '/api/contributions/state': 'transition', '/api/login': 'login',
                 '/api/logout': 'logout'}.get(urlsplit(self.path).path)
+        route = urlsplit(self.path).path
+        if route.startswith('/api/foundry/') and getattr(self.server, 'foundry', None):
+            kind = 'foundry'
         if kind is None:
             self.send_json({'error': 'Page introuvable.'}, HTTPStatus.NOT_FOUND)
             return
@@ -163,7 +194,10 @@ class ContributorHandler(BaseHTTPRequestHandler):
                 self.server.accounts.logout(token)
                 self.send_json({'user': None}, headers=(self.session_cookie('', 0),))
                 return
-            record = self.record_contribution(user, kind, data)
+            if kind == 'foundry':
+                record = self.server.foundry.change(user, route.removeprefix('/api/foundry/'), data)
+            else:
+                record = self.record_contribution(user, kind, data)
         except LoginLimited as error:
             self.send_json({'error': 'Trop de tentatives de connexion. Réessayez plus tard.'},
                            HTTPStatus.TOO_MANY_REQUESTS, (('Retry-After', str(error.seconds)),))
@@ -176,7 +210,7 @@ class ContributorHandler(BaseHTTPRequestHandler):
         except sqlite3.IntegrityError:
             self.send_json({'error': 'Une proposition utilise déjà ce code. Retrouvez-la dans l’historique.'},
                            HTTPStatus.CONFLICT)
-        except sqlite3.Error:
+        except (sqlite3.Error, OSError):
             self.log_error('Contribution storage unavailable')
             self.send_json({'error': 'L’enregistrement est indisponible. Réessayez.'}, HTTPStatus.SERVICE_UNAVAILABLE)
         else:
@@ -203,7 +237,18 @@ def main():
     parser.add_argument('--create-user', metavar='EMAIL')
     parser.add_argument('--name', help='Nom affiché dans l’historique pour le compte créé.')
     parser.add_argument('--admin', action='store_true', help='Créer un compte administrateur.')
+    parser.add_argument('--foundry', action='store_true', help='Ouvrir l’inventaire documentaire interne.')
+    parser.add_argument('--foundry-fixture', type=Path, metavar='REPLAY', help='Ouvrir le lot synthétique de replay.')
+    parser.add_argument('--foundry-role', nargs=2, metavar=('EMAIL', 'ROLE'), help='Habiliter un compte de la copie locale.')
     args = parser.parse_args()
+    if args.foundry_role:
+        email, role = args.foundry_role
+        from knowledge_foundry.storage.foundry import grant_role
+        try:
+            grant_role(args.store, email, role)
+        except (ValueError, sqlite3.Error) as error:
+            parser.error(str(error))
+        return
     if args.create_user and not args.name:
         parser.error('--create-user requiert --name.')
     if not args.create_user and (args.name or args.admin):
@@ -231,12 +276,28 @@ def main():
         server.catalog = catalog | {'review_sections': REVIEW_SECTIONS, 'review_outcomes': REVIEW_OUTCOMES}
         server.accounts = Accounts(args.store)
         server.contributions = Contributions(args.store)
+        server.foundry = None
+        if args.foundry or args.foundry_fixture:
+            from .foundry import Foundry
+            from .foundry_catalog import read_catalog
+            if args.foundry_fixture:
+                fixture = args.foundry_fixture
+                rows = json.loads((fixture / 'records.json').read_bytes())
+                base = json.loads((fixture / 'base.json').read_bytes())
+                server.foundry = Foundry(args.store, rows, base, ROOT / 'examples/reasoning-foundry', fixture=True)
+            else:
+                rows, base, dispositions, observations = read_catalog()
+                server.foundry = Foundry(args.store, rows, base, ROOT, dispositions, observations)
+            server.catalog['foundry'] = True
         origin = args.public_origin or f'http://127.0.0.1:{server.server_port}'
         print(f'Corpus LCB-FT · {origin}', flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:
             pass
+        finally:
+            if server.foundry:
+                server.foundry.store.close()
 
 
 if __name__ == '__main__':

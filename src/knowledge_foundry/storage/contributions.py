@@ -58,7 +58,7 @@ class Contributions:
         records = {'source': [], 'review': [], 'typology': []}
         with closing(connect(self.path)) as db:
             for id_, kind, date, metadata, owner in db.execute("""
-                SELECT id, kind, created_at, metadata, user_id FROM active_contributions ORDER BY id DESC
+                SELECT id, kind, created_at, metadata, user_id FROM active_contributions WHERE kind != 'foundry' ORDER BY id DESC
             """):
                 records[kind].append(json.loads(metadata) | {
                     'id': id_, 'created_at': date, 'can_edit': manageable(user, owner),
@@ -71,7 +71,7 @@ class Contributions:
             row = db.execute("""
                 SELECT kind, created_at, metadata, user_id,
                     EXISTS(SELECT 1 FROM active_contributions AS active WHERE active.id = c.id)
-                FROM contributions AS c WHERE id = ?
+                FROM contributions AS c WHERE id = ? AND kind != 'foundry'
             """, (id_,)).fetchone()
             if row is None:
                 raise LookupError('Contribution introuvable.')
@@ -109,6 +109,7 @@ class Contributions:
                 JOIN contributions AS c ON c.id = e.contribution_id
                 LEFT JOIN active_contributions AS active ON active.id = c.id
                 LEFT JOIN users AS u ON u.id = e.user_id
+                WHERE c.kind != 'foundry'
                 ORDER BY e.occurred_at DESC, e.action != 'added' DESC, e.event_id DESC
             """).fetchall()
         return [{

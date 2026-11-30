@@ -57,3 +57,77 @@ contributions historiques et celles des autres comptes.
 Le partage peut démarrer avec les dépôts au statut **Enregistré · traitement
 non lancé**. L’ingestion des URL, la structuration, la génération et l’évaluation
 restent gérées par le [pipeline existant](../../doc/aml-cft-pipeline.md).
+
+## Atelier local Reasoning Foundry
+
+L’option `--foundry` ouvre le lot documentaire vérifié. Utiliser une copie SQLite
+privée et conserver à côté du dépôt les manifestes, les éditions originales et
+les reçus de calcul. Depuis la racine du dépôt, préparer une copie cohérente
+avec l’API de sauvegarde de SQLite.
+
+```sh
+RF_WORK=$(mktemp -d)
+export RF_WORK
+.venv/bin/python - <<'PY'
+from contextlib import closing
+import os, sqlite3
+from pathlib import Path
+with closing(sqlite3.connect("file:artifacts/contributions/contributions.sqlite3?mode=ro", uri=True)) as source:
+    with closing(sqlite3.connect(Path(os.environ["RF_WORK"]) / "atelier.sqlite")) as target:
+        source.backup(target)
+PY
+.venv/bin/python apps/contributors/app.py --store "$RF_WORK/atelier.sqlite" --create-user responsable@example.invalid --name Responsable --admin
+.venv/bin/python apps/contributors/app.py --store "$RF_WORK/atelier.sqlite" --foundry
+```
+
+Les administrateurs disposent de la consultation interne, de l’admission, de
+l’autorisation, des opérations manuelles, de la revue propriétaire et de la
+validation de versions internes. Pour un compte nominatif existant, accorder
+`--foundry-role EMAIL internal` sur la copie et, selon le mandat, une habilitation
+`expert` ou `independent_reviewer`. Les habilitations spécialisées sont
+`admission`, `authorize`, `operator`, `owner` et `release`. Le serveur vérifie les
+habilitations à chaque action. Les pièces jointes restent accessibles à leur
+auteur et au responsable d’admission. Les sources URL attendent une capture
+locale de la même édition et du même éditeur avant admission.
+
+1. Ouvrir **Reasoning Foundry** en Démonstration. Filtrer les scénarios par
+   typologie, ouvrir une trajectoire et suivre les passages, références,
+   observations et jugements d’étape. Les 14 réservations, les limites du
+   vérificateur et l’attente d’expertise restent visibles.
+2. Ouvrir **Déposer une contribution**, viser la version exacte, préciser les
+   droits et enregistrer. Dans **Historique**, filtrer sur Démonstration et
+   ouvrir la ligne datée. Le fichier déposé est téléchargeable par les comptes
+   habilités. Le catalogue historique reste accessible par ses onglets.
+3. Pour exercer la Production, préparer le jeu fictif ci-dessous dans **une
+   autre base SQLite**. Déposer le bulletin fictif, passer en Production,
+   promouvoir le dépôt précis, puis l’admettre après examen du périmètre, de
+   l’autorité, de la juridiction, de la confidentialité et des droits. Un dépôt
+   direct en Production commence également par la qualification.
+4. Sous **Autoriser une demande manuelle**, compléter les entrées, les sorties
+   par identité et type, les opérations ordonnées, le motif, les exclusions,
+   les limites et les revues attendues. Télécharger le paquet puis déclarer le
+   lancement manuel. Après un aller-retour de mode, revérifier l’autorisation.
+5. Importer le fichier JSON contenant `result` et `changes`. Ouvrir le résultat
+   pour examiner les versions proposées et l’impact. Consigner les décisions
+   par version. La validation interne requiert une habilitation distincte et
+   crée une version immuable dans la copie. Le lien de base donne accès à
+   l’inventaire antérieur. [Contrats et consigne opérateur](../../doc/reasoning-foundry.md#manual-contributors-operation)
+
+```sh
+.venv/bin/python examples/reasoning-foundry/replay.py "$RF_WORK/colis"
+.venv/bin/python apps/contributors/app.py --store "$RF_WORK/colis.sqlite" --create-user colis@example.invalid --name "Responsable du test" --admin
+.venv/bin/python apps/contributors/app.py --store "$RF_WORK/colis.sqlite" --foundry-fixture "$RF_WORK/colis"
+```
+
+**Reprise.** Arrêter le serveur local, sauvegarder SQLite via l’API ci-dessus,
+puis rouvrir une copie avec le même catalogue et la même option de lancement.
+Vérifier le mode, l’identifiant de base et le dernier événement de la demande.
+La base contient les pièces déposées, les versions, les décisions, les droits
+des comptes et la position courante. Les originaux documentaires épinglés
+restent nécessaires. Un retour identique déjà reçu est signalé avant validation.
+Un résultat divergent ou une base périmée demande une nouvelle qualification du
+périmètre et une demande liée à la base courante. Pour un travail interrompu,
+consigner `failed`, `blocked` ou `cancelled` via `execution` selon l’état de la
+demande. Les versions et les erreurs de l’opérateur restent dans le dossier de
+travail. Une demande exportée impose à l’opérateur de revérifier son mandat au
+moment du lancement.

@@ -6,6 +6,7 @@
   <title>Corpus LCB-FT</title>
   <link rel="stylesheet" href="/styles.css">
   <script src="/app.js" defer></script>
+  <script src="/foundry.js" defer></script>
 </head>
 <body>
   <header class="header">
@@ -15,6 +16,7 @@
         <a href="/" data-route data-page="cases" aria-current="page">Scénarios</a>
         <a href="/?page=sources" data-route data-page="sources">Sources</a>
         <a href="/?page=typologies" data-route data-page="typologies">Typologies</a>
+        <a href="/?page=foundry" data-route data-page="foundry" hidden>Reasoning Foundry</a>
         <a href="/?page=history" data-route data-page="history">Historique</a>
         <a href="/?page=faq" data-route data-page="faq">FAQ</a>
       </nav>
@@ -94,8 +96,13 @@
       <div id="proposals"></div>
     </section>
 
+    <section id="foundry" hidden>
+      <h1>Reasoning Foundry</h1>
+      <div id="rf-content"></div>
+    </section>
     <section id="history" hidden>
       <h1 id="history-title">Historique</h1>
+      <div id="rf-history"></div>
       <div id="history-entries"></div>
     </section>
 

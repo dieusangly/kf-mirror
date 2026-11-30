@@ -10,6 +10,7 @@ All Python packages live under `src/knowledge_foundry/`.
 | --- | --- |
 | [knowledge_engineering](../src/knowledge_foundry/knowledge_engineering/) | Verifies and ingests originals, parses and structures documents, runs source reviews, and produces clusters, claims, topics and summaries. |
 | [provenance](../src/knowledge_foundry/provenance/) | Validates bundles and reasoning package receipts, resolves evidence and source passages, and assembles graph data. |
+| [reasoning_foundry](reasoning-foundry.md) | Resolves original passages, validates engine-neutral versioned knowledge and task records, and binds contribution-driven candidate changes to authorized requests and immutable releases. |
 | [reasoning_engine](../src/knowledge_foundry/reasoning_engine/runtime.py) | Verifies the engine executable against its recorded digest, solves an explicit query and checks the result certificate. It runs independently of the Assistant and document store. |
 | [retrieval](../src/knowledge_foundry/retrieval/) | Retrieves and ranks passages, claims and summaries, builds answer context and validates citations. Its [offline import adapter](../src/knowledge_foundry/retrieval/adapters/engineering.py) reads engineering outputs. Online queries use published snapshots. |
 | [storage](../src/knowledge_foundry/storage/) | PostgreSQL owns corpus snapshots, search records, chat sessions and feedback. SQLite stores contributor accounts, sessions and submissions. |
