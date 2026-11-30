@@ -1,5 +1,8 @@
 # Espace contributeurs
 
+Pour ouvrir les **21 scénarios de Reasoning Foundry** avec votre compte personnel,
+suivre le [guide de lancement local](#atelier-local-reasoning-foundry).
+
 ## Essai local
 
 Depuis la racine du dépôt, dans l’environnement Python du projet, créer un
@@ -59,6 +62,37 @@ non lancé**. L’ingestion des URL, la structuration, la génération et l’é
 restent gérées par le [pipeline existant](../../doc/aml-cft-pipeline.md).
 
 ## Atelier local Reasoning Foundry
+
+### Configurer un compte personnel une seule fois
+
+Depuis la racine du dépôt, remplacer l’adresse et le nom ci-dessous par les
+vôtres. La commande `--create-user` demande de saisir et de confirmer le mot
+de passe dans le terminal. Si le compte existe déjà dans cette base, passer
+directement à la commande `--foundry-role` pour lui accorder l’accès interne.
+
+```sh
+RF_STORE=artifacts/contributions/foundry-demo.sqlite3
+RF_EMAIL='camille@example.org'
+.venv/bin/python apps/contributors/app.py --store "$RF_STORE" --create-user "$RF_EMAIL" --name "Camille Durand"
+.venv/bin/python apps/contributors/app.py --store "$RF_STORE" --foundry-role "$RF_EMAIL" internal
+```
+
+### Lancer les 21 scénarios
+
+À chaque lancement, utiliser la même base pour retrouver son compte et ses dépôts.
+Depuis la racine du dépôt, exécuter cette commande puis laisser le terminal ouvert.
+
+```sh
+.venv/bin/python apps/contributors/app.py --store artifacts/contributions/foundry-demo.sqlite3 --foundry --port 8505
+```
+
+Ouvrir [Reasoning Foundry sur le port 8505](http://127.0.0.1:8505/?page=foundry)
+et choisir **Se connecter**. Dans **Inventaire versionné**, choisir **Scénario**
+sous **Type de fiche**. La liste **Fiche** contient les 21 scénarios. L’adresse
+racine affichée par le serveur ouvre les 121 scénarios historiques. Depuis
+cette page, l’onglet **Reasoning Foundry** mène au même inventaire.
+
+### Atelier d’administration sur une copie temporaire
 
 L’option `--foundry` ouvre le lot documentaire vérifié. Utiliser une copie SQLite
 privée et conserver à côté du dépôt les manifestes, les éditions originales et
