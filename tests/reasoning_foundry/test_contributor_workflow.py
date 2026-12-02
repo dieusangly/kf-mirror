@@ -123,6 +123,55 @@ def authorization(base, contributions, inputs, outputs, operations, fixture):
     )
 
 
+def test_targetless_proposals_and_pending_rights(workspace, fixture):
+    call, _, _ = workspace
+    initial = call()
+    family = call("submit", deposit("family", targets=[]), who="reviewer")
+    assert family["status"] == "recorded"
+    for category in ("topic", "category", "problem", "case"):
+        assert call("submit", deposit(category, targets=[]))["status"] == "recorded"
+
+    pending = deposit("family", targets=[], rights_status="unresolved")
+    del pending["rights_basis"]
+    pending_receipt = call("submit", pending, who="reviewer")
+    assert pending_receipt["status"] == "recorded"
+    metadata = next(r["metadata"] for r in call()["receipts"] if r["id"] == pending_receipt["id"])
+    assert metadata["targets"] == []
+    assert metadata["rights"]["status"] == "unresolved"
+    assert metadata["rights"]["basis"] == "Non renseigné au dépôt."
+
+    call("submit", deposit("family", targets=[], rights_basis=""), status=400)
+    for category in (
+        "knowledge_correction", "scenario_correction", "trajectory_correction",
+        "positive_review", "negative_review", "no_action", "revised_source",
+    ):
+        call("submit", deposit(category, targets=[]), status=400)
+
+    configuration(call, "production")
+    call("promote", {**pending_receipt, "reason": "Rights are not established."}, status=403)
+    pending_production = call("submit", pending, who="reviewer")
+    assert pending_production["status"] == "submitted"
+    qualify(call, pending_production, "needs_clarification")
+    latest = next(r for r in call()["receipts"] if r["id"] == pending_production["id"])
+    call(
+        "qualify",
+        {"id": latest["id"], "version": latest["version"], "decision": "admitted", "reason": "Rights still pending."},
+        status=403,
+    )
+
+    proposal = call("promote", {**family, "reason": "Examine the proposed family."})
+    admitted = qualify(call, proposal)
+    assert admitted["inputs"] == []
+    plan = authorization(
+        initial["base"], [admitted["admission"]], ["parcel-model@1"],
+        {"new-parcel-family": "typology"}, [DISCOVER], fixture,
+    )
+    key = call("authorize", plan)["request"]
+    authorized = call("export", {"request": key})
+    assert authorized["targets"] == [] and list(authorized["inputs"]) == ["parcel-model@1"]
+    assert call()["base_sha256"] == initial["base_sha256"]
+
+
 def test_history_modes_ownership_and_routing(workspace, fixture, monkeypatch):
     call, server, path = workspace
     initial = call()

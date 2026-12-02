@@ -107,10 +107,13 @@ def submit(db, session, user, data):
     scope = session.get(session._base)["records"]
     meta = {k: text_field(data, k, k, 4000) for k in ("requested_change", "rationale")}
     rights_status = choice(data, "rights_status", ("restricted", "unresolved"))
+    rights_basis = text_field(
+        data, "rights_basis", "Fondement des droits", 1000, required=rights_status != "unresolved"
+    )
     meta.update(
         category=category,
         original_mode=session.mode,
-        rights={**RIGHTS, "basis": text_field(data, "rights_basis", "Droits", 1000), "status": rights_status},
+        rights={**RIGHTS, "basis": rights_basis or "Non renseigné au dépôt.", "status": rights_status},
         sensitivity=choice(data, "sensitivity", ("synthetic", "cleared", "restricted")),
     )
     for field in ("targets", "inputs", "typology"):
@@ -133,6 +136,8 @@ def submit(db, session, user, data):
         or any(session._rows[k]["kind"] not in expected[category] for k in meta["targets"])
     ):
         raise ValueError("La correction requiert la version exacte de sa cible.")
+    if category == "revised_source" and len(meta["targets"]) != 1:
+        raise ValueError("Préciser une seule édition remplacée.")
     if any(session._rows[k]["kind"] != "typology" for k in meta["typology"]):
         raise ValueError("Lien de typologie invalide.")
     content = None
@@ -145,7 +150,7 @@ def submit(db, session, user, data):
     if category in {"new_source", "revised_source"}:
         if "source" not in meta and not any(session._rows[k]["kind"] == "source" for k in meta["inputs"]):
             raise ValueError("Une édition ou une référence documentaire est requise.")
-    elif not meta["targets"]:
+    elif category not in {"family", "topic", "category", "problem", "case"} and not meta["targets"]:
         raise ValueError("Une cible versionnée est requise.")
     return create_receipt(db, user, user["id"], meta, content)
 

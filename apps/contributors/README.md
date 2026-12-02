@@ -87,10 +87,124 @@ Depuis la racine du dépôt, exécuter cette commande puis laisser le terminal o
 ```
 
 Ouvrir [Reasoning Foundry sur le port 8505](http://127.0.0.1:8505/?page=foundry)
-et choisir **Se connecter**. Dans **Inventaire versionné**, choisir **Scénario**
-sous **Type de fiche**. La liste **Fiche** contient les 21 scénarios. L’adresse
-racine affichée par le serveur ouvre les 121 scénarios historiques. Depuis
-cette page, l’onglet **Reasoning Foundry** mène au même inventaire.
+et choisir **Se connecter**. Dans **Explorer**, garder **Scénario** et **Tous**
+pour afficher les 21 dossiers. La recherche porte sur le titre, le libellé complet
+du catalogue et l’identifiant versionné. À l’adresse racine, **Scénarios
+historiques** donne toujours accès aux 121 dossiers du pilote précédent.
+
+### Lire et comparer un cas
+
+| Exemple | Identifiant à rechercher | Ce qu’il faut comparer |
+|---|---|---|
+| KYC | `d-773ef9c92aad@1` | L’identité déclarée, les pièces attendues et la proposition avant signature. |
+| BO (bénéficiaires effectifs) | `d-69cbf3c26a42@1` | Les parts de capital et de voix, puis les éléments de gouvernance. |
+| KYC + BO | `d-ca901c359947@1` | À l’étape E4, ce que le solveur déduit de l’extrait du registre et ce que retient la référence. |
+
+Ouvrir la fiche, puis lire **Question** et déplier **Faits du dossier et
+sources** sous **Contexte et faits**. Comparer
+**Réponse du solveur** et **Réponse de référence** dans la même fiche.
+**Avis de relecture** explique la décision documentaire. Les jugements et leurs
+réserves ne remplacent pas l’expertise humaine, qui est en attente pour ce lot.
+
+Dans **Étapes et preuves**, un bouton `E3` sous **Étapes liées** ramène à cette
+étape. Un bouton sous **Passages cités** ouvre l’extrait à son emplacement dans
+la source. Dans `pt-…@1`, `@1` est la version de la fiche du passage, pas le
+numéro de page. **Données techniques et droits** conserve le JSON et les droits.
+Sur mobile, **Retour à la liste** retrouve la recherche et les filtres.
+
+### Que contient chaque « Type de fiche » ?
+
+Choisir un type pour afficher ses fiches. Le titre court aide à les distinguer.
+L’identifiant versionné, par exemple `r-…@2`, reste visible et recherchable.
+
+| Type de fiche | Contenu de la liste et du détail |
+|---|---|
+| Capacité de vérification | Méthodes disponibles, portée et limites. Localisation, dépendances, calcul, chronologie, lecture, synthèse et expertise humaine non automatisée. |
+| Connaissance | Règles, définitions, conditions, contraintes et exceptions reliées aux passages qui les étayent. |
+| Jugement | Résultat et motif d’un contrôle sur une étape ou la réponse finale. |
+| Modèle | Ensemble versionné de règles, de vocabulaire et de sources dans un périmètre. Ce n’est pas le modèle d’IA du solveur. |
+| Opportunité | Question type, raisonnement attendu et vérification envisagée. Plusieurs scénarios peuvent en dériver. |
+| Passage | Extrait exact, emplacement et édition source. |
+| Référence | Décisions de référence, constats, faits manquants, autres options et passages. |
+| Revue | Avis motivé sur une version précise, distinct du contenu examiné. |
+| Scénario | Question, faits synthétiques, contexte et liens vers les réponses et leurs preuves. |
+| Source | Édition documentaire, éditeur et lien d’origine. |
+| Trajectoire | Réponse du solveur, étapes, résultats intermédiaires, dépendances, passages et observations. |
+| Typologie | Étiquettes de classement et leur définition. |
+| Vocabulaire | Termes et relations utilisés dans le modèle, par exemple *client* et *vérifier l’identité*. |
+
+### Que signifie chaque filtre « Famille, sujet, catégorie ou problème » ?
+
+**Tous** ne filtre rien. Le filtre ne suit pas les liens entre fiches. Une
+trajectoire ne porte pas nécessairement les étiquettes de son scénario.
+Les nombres ci-dessous concernent les **scénarios** du lot documentaire.
+Un zéro indique l’absence de scénario portant directement cette étiquette.
+
+| Famille | Domaine | Cas |
+|---|---|---:|
+| KYC (Connaissance de la clientèle) | Identité du client et fonctionnement attendu de la relation. | 5 |
+| BO (Bénéficiaires effectifs) | Détermination du BE et des preuves d’identité. | 9 |
+| KYC + BO | Incidence d’une information sur le BE sur les diligences KYC ou le suivi. L’identifiant reste `ty-liaison@1`. | 7 |
+
+Le **sujet** indique le thème. Le **problème professionnel** indique ce qu’il
+faut décider. Dans ce lot, chaque paire correspond aux mêmes scénarios.
+
+| Sujet | Problème professionnel | Cas |
+|---|---|---:|
+| Entrée en relation | **Identité déclarée et identité vérifiée** — distinguer déclaration et preuve. | 3 |
+| Finalité de la relation | **Proportionner les justificatifs** — décider quoi demander ou corroborer. | 2 |
+| Fondements légaux du BE | **Attribuer le bon rôle** — distinguer contrôleur, destinataire du paiement et personne pour le compte de laquelle on agit. | 3 |
+| Capital, votes et gouvernance | **Identifier les personnes sur plusieurs fondements** — examiner séparément la détention, les voix et le contrôle. | 3 |
+| BE en dernier ressort | **Tester les préconditions du repli** — vérifier si la recherche justifie de retenir le représentant légal. | 3 |
+| Vérification de l’identité du BE | **Choisir et contrôler la preuve** — apprécier la portée de l’extrait, sa date et les autres pièces. | 0 |
+| Divergence avec le registre | **Distinguer le doute, le signalement et le risque** — adapter les suites à la nature de l’écart. | 0 |
+| Changement de bénéficiaire effectif | **Reprendre les diligences dans le temps** — vérifier le nouveau BE et actualiser la relation. | 3 |
+| Profil de la relation et opérations | **Apprécier la cohérence d’un flux** — comparer une opération au fonctionnement attendu. | 2 |
+| BE politiquement exposé | **Ajuster la vigilance et la preuve de l’origine des fonds** — choisir les mesures et les preuves adaptées au risque. | 2 |
+
+| Catégorie de raisonnement | Opération | Cas |
+|---|---|---:|
+| Calculer | Comparer les parts de capital et de voix à un seuil. | 3 |
+| Dater | Situer un changement ou une diligence dans le temps. | 10 |
+| Decider-externe | Décider dans un dossier réel, consulter un registre en direct ou faire un signalement. Hors périmètre de ce lot. | 0 |
+| Documenter | Déterminer quelles pièces sont utiles et ce qu’elles établissent. | 18 |
+| Qualifier | Attribuer un rôle ou déterminer quelle règle s’applique aux faits. | 19 |
+| Rapprocher | Croiser des informations, par exemple un paiement et le profil du compte. | 7 |
+
+Les codes **DL** (recherche directe), **OH** (déduction en une étape), **MH**
+(déduction en plusieurs étapes), **MP** (prérequis manquant), **EX** (exception)
+et **CF** (conflit) restent propres au filtre **Catégorie** des scénarios historiques.
+
+La typologie est modélisée à partir des sources, pas extraite comme une liste
+d’intitulés. Une nouvelle source peut justifier l’ajout ou la révision
+d’étiquettes. Son dépôt ne modifie pas les filtres. En Production, les
+changements apparaissent après admission de la source, travail manuel autorisé,
+revue et validation d’une nouvelle version interne.
+
+### Contribuer sur une version
+
+Depuis le détail d’une fiche, choisir **Contribuer sur cette fiche** pour
+présélectionner sa version exacte. La **Nature** adapte les champs du formulaire.
+
+- **Famille**, **Sujet**, **Catégorie de raisonnement**, **Problème
+  professionnel** et **Dossier anonymisé** ne demandent aucune fiche existante.
+- **Nouvelle source** ne demande aucune version à viser. Renseigner le titre,
+  l’éditeur et l’édition, puis choisir un PDF ou HTML, ou une URL.
+- **Édition révisée** demande aussi de sélectionner une seule fiche **Source**
+  pour l’édition à remplacer.
+- Pour une **correction**, un **avis** ou un **doublon ou sans impact**, choisir
+  au moins une version concernée. Un changement de nature conserve les cibles
+  compatibles et signale les retraits.
+
+Décrire l’apport, la correction ou l’avis et le justifier, avec un passage si
+possible. Préciser la confidentialité et les droits. Le **Fondement des
+droits** n’est demandé que si l’ingénierie et la revue internes sont déclarées
+autorisées. Avec **À établir**, le dépôt reste enregistrable, mais ne peut pas
+être promu ou admis tant que les droits ne sont pas établis.
+**Associer une typologie** est facultatif. Cliquer sur **Enregistrer le dépôt**.
+En **Démonstration**, le dépôt est enregistré sans modifier l’inventaire.
+**Suivre les demandes** présente les statuts et actions disponibles selon le
+mode et les habilitations. **Historique** reste le journal daté.
 
 ### Atelier d’administration sur une copie temporaire
 
@@ -124,11 +238,11 @@ habilitations à chaque action. Les pièces jointes restent accessibles à leur
 auteur et au responsable d’admission. Les sources URL attendent une capture
 locale de la même édition et du même éditeur avant admission.
 
-1. Ouvrir **Reasoning Foundry** en Démonstration. Filtrer les scénarios par
+1. Ouvrir **Reasoning Foundry → Explorer** en Démonstration. Filtrer les scénarios par
    typologie, ouvrir une trajectoire et suivre les passages, références,
    observations et jugements d’étape. Les 14 réservations, les limites du
    vérificateur et l’attente d’expertise restent visibles.
-2. Ouvrir **Déposer une contribution**, viser la version exacte, préciser les
+2. Ouvrir **Contribuer**, viser la version exacte, préciser les
    droits et enregistrer. Dans **Historique**, filtrer sur Démonstration et
    ouvrir la ligne datée. Le fichier déposé est téléchargeable par les comptes
    habilités. Le catalogue historique reste accessible par ses onglets.
@@ -137,7 +251,7 @@ locale de la même édition et du même éditeur avant admission.
    promouvoir le dépôt précis, puis l’admettre après examen du périmètre, de
    l’autorité, de la juridiction, de la confidentialité et des droits. Un dépôt
    direct en Production commence également par la qualification.
-4. Sous **Autoriser une demande manuelle**, compléter les entrées, les sorties
+4. Dans **Suivre les demandes → Autoriser une demande manuelle**, compléter les entrées, les sorties
    par identité et type, les opérations ordonnées, le motif, les exclusions,
    les limites et les revues attendues. Télécharger le paquet puis déclarer le
    lancement manuel. Après un aller-retour de mode, revérifier l’autorisation.
