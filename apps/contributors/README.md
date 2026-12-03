@@ -139,6 +139,9 @@ L’identifiant versionné, par exemple `r-…@2`, reste visible et recherchable
 trajectoire ne porte pas nécessairement les étiquettes de son scénario.
 Les nombres ci-dessous concernent les **scénarios** du lot documentaire.
 Un zéro indique l’absence de scénario portant directement cette étiquette.
+Dans **Explorer**, les sujets, catégories de raisonnement et problèmes
+professionnels sans fiche correspondante du type sélectionné sont masqués.
+Ils restent dans le catalogue et le formulaire de contribution.
 
 | Famille | Domaine | Cas |
 |---|---|---:|
@@ -146,8 +149,22 @@ Un zéro indique l’absence de scénario portant directement cette étiquette.
 | BO (Bénéficiaires effectifs) | Détermination du BE et des preuves d’identité. | 9 |
 | KYC + BO | Incidence d’une information sur le BE sur les diligences KYC ou le suivi. L’identifiant reste `ty-liaison@1`. | 7 |
 
-Le **sujet** indique le thème. Le **problème professionnel** indique ce qu’il
-faut décider. Dans ce lot, chaque paire correspond aux mêmes scénarios.
+**Exemple — Fenil Optique.** Dans le cas fictif `d-69cbf3c26a42@1`, la banque
+doit préparer la liste motivée des bénéficiaires effectifs à l’ouverture du compte.
+
+| Notion | À quoi elle sert | Dans cet exemple |
+|---|---|---|
+| Sujet | De quoi parle le dossier ? | Capital, votes et gouvernance. |
+| Problème professionnel | Que doit décider la banque ? | Identifier les personnes sur plusieurs fondements, donc qui retenir et à quel titre. |
+| Opportunité | Quel raisonnement veut-on tester ? C’est une fiche de conception, pas une étiquette. | `opp-droits@2` teste si le solveur examine séparément le capital, les droits de vote et les pouvoirs de contrôle quand ils ne coïncident pas. |
+| Catégories de raisonnement | Quelles opérations le solveur doit-il effectuer ? Un dossier peut en combiner plusieurs. | Calculer les parts et les voix, documenter ce que prouvent les statuts, et qualifier chaque personne au regard des critères du dossier. |
+
+Dans la variante `d-3ed091dcd21b@1`, les actions de Cléo donnent trois voix
+chacune au lieu d’une, sans changer sa part du capital. La question et
+l’opportunité restent les mêmes, mais le solveur doit refaire le calcul et
+revoir son appréciation. [Lignées B3](../../artifacts/reasoning-foundry/20261129-dossiers-001/lignees.json)
+
+Dans ce lot, chaque paire sujet–problème correspond aux mêmes scénarios.
 
 | Sujet | Problème professionnel | Cas |
 |---|---|---:|

@@ -9,7 +9,9 @@ This file is the single maintained development plan, progress tracker and handof
 
 **Current stage.** B7 terminé pour `20261129-contributors-002`. Démonstration acceptée pour l’ingénierie et la revue internes. Entraînement bloqué pour SFT, supervision de processus et RLVR. [Décision de démonstration](../artifacts/reasoning-foundry/20261129-revue-002/demo-manifest.json) · [Décision d’entraînement](../artifacts/reasoning-foundry/20261129-revue-002/entrainement-manifest.json)
 
-**Périmètre.** Six éditions et huit opportunités de `mod-vigilance-fr@2`. Les neuf dossiers de `g-attribution` et les cinq de `g-suivi` restent réservés à l’évaluation. Les jugements sont destinés à l’ingénierie et à la revue internes. L’expertise humaine reste en attente pour chaque dossier. [Dispositions](../artifacts/reasoning-foundry/20261129-verification-001/dispositions.json)
+**Périmètre.** B2 a analysé 13 documents d’origine pour construire le modèle de connaissances `mod-vigilance-fr@2`. B3 s’est appuyé sur six éditions retenues et huit opportunités approuvées, chacune liée à un problème professionnel distinct et précisant le raisonnement à tester. B3 a rédigé une base par opportunité, puis a fait varier les faits déterminants sans changer la question de fond. Cinq bases ont deux variantes et trois en ont une, soit **8 bases + 13 variantes = 21 dossiers**. [Périmètre B2](../artifacts/reasoning-foundry/20261129-decouverte-001/perimetre-b3.json) · [Lignées B3](../artifacts/reasoning-foundry/20261129-dossiers-001/lignees.json)
+
+Les neuf dossiers de `g-attribution` et les cinq de `g-suivi` restent réservés à l’évaluation. Les jugements sont destinés à l’ingénierie et à la revue internes. L’expertise humaine reste en attente pour chaque dossier. [Dispositions](../artifacts/reasoning-foundry/20261129-verification-001/dispositions.json)
 
 **Starting gate:** Verified on `e2cd7f2`, whose tree matches cleanup `522583e`. Historical refactoring acceptance applies to `8a4d9d0`.  
 **Arrêt.** La revue indépendante clôt les sept étapes. [Décision B7 et limites d’usage](#b7-revue-002)
@@ -221,6 +223,8 @@ Apply Section 3, the relevant contracts in Section 5 and the extension workflow 
 
 ### B2 — Domain Knowledge Model & Opportunity Discovery
 
+**Model:** GPT-6.2 Astra / High for stage execution. GPT-6.2 Sol / High recorded the owner's gate decision.
+
 **Objective:** Independently discover, structure and validate the KYC/BO vocabulary and knowledge model, then derive meaningful opportunities and generation scope.
 
 **Prerequisites:** Accepted B1 contracts; authorized raw-source scope and access; verified discovery isolation.
@@ -240,6 +244,8 @@ Apply Section 3, the relevant contracts in Section 5 and the extension workflow 
 
 ### B3 — Scenario Generation & Reference Review
 
+**Model:** GPT-6.2 Astra / High for stage execution. GPT-6.2 Astra / Medium recorded the owner's gate decision.
+
 **Objective:** Produce new source-backed professional scenarios and separately reviewed references from the accepted model.
 
 **Prerequisites:** Accepted B2 vocabulary, knowledge model, opportunities and owner-authorized generation scope/budget.
@@ -257,6 +263,8 @@ Apply Section 3, the relevant contracts in Section 5 and the extension workflow 
 
 ### B4 — Reasoning Trajectory Generation
 
+**Model:** GPT-6.2 Astra / High.
+
 **Objective:** Produce observable, independently generated candidate solution trajectories without access to answers.
 
 **Prerequisites:** Reviewed B3 scenario versions, isolated solver inputs and approved generation budget.
@@ -272,6 +280,8 @@ Apply Section 3, the relevant contracts in Section 5 and the extension workflow 
 **Gate B4:** candidate traces produced in declared modes; actual access isolation and reference canaries pass; no invented tool observations; version/lineage and budgets verified; targeted selection tested. Fixture-only runs prove implementation, not solver quality; report unavailable live authorization or failed candidates honestly.
 
 ### B5 — Reasoning Verification
+
+**Model:** GPT-6.2 Astra / High.
 
 **Objective:** Verify reasoning using appropriate, independently controlled computational and semantic checks; identify limitations and targeted revalidation needs.
 
@@ -289,6 +299,8 @@ Apply Section 3, the relevant contracts in Section 5 and the extension workflow 
 **Gate B5:** capabilities derived from B2–B4, appropriate mappings and controls tested; no frozen changes; unsupported never automatically accepted; errors and dependents surfaced; targeted revalidation and unchanged unaffected versions tested; recorded new-engine decisions if needed. Expert-pending records are eligible only for permitted, labeled demo/review use.
 
 ### B6 — Contributors Integration (review and extension platform)
+
+**Model:** GPT-6.2 Astra / High.
 
 **Objective:** Extend Contributors into the review and continuous-extension platform with safe Demonstration and authorized Production workflows.
 
@@ -308,6 +320,8 @@ Apply Section 3, the relevant contracts in Section 5 and the extension workflow 
 **Gate B6:** initial new dataset visible; both operating modes implemented and server-enforced; Demonstration history-only submissions and no-side-effect tests pass; explicit promotion and no-backlog-replay controls pass; Production routing and actual extension round trip work with authorized operations and versioned outputs; dynamic typology changes require no code edits; impact and review state visible; valid results import idempotently; unauthorized/stale/invalid inputs rejected; existing storage, auth, history and catalog preserved. Run browser/UI and server/storage tests; report unavailable surfaces. Deployment/access for real clients remains a separate authorization.
 
 ### B7 — Independent Review & Dataset Export
+
+**Model:** GPT-6.2 Astra / High for the independent review, repair, and re-review.
 
 **Objective:** Independently assess the complete initial and incremental workflow, preserve regressions and determine release/export eligibility.
 

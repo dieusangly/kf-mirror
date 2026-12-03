@@ -310,8 +310,12 @@ function rfWorkspace(el, data, seq, previous) {
     search:"",tax:"",selected:"",pin:"",mobileDetail:false,limit:40,trail:[],request:"",receipt:""};
   const shortName = row => [row.display,row.secondary].filter(Boolean).join(" · ");
   const options = rows => rows.map(r=>rfOpt(r.pin,rfShort(shortName(r),66)+" — "+r.pin)).join("");
-  const typologyOptions = Object.entries(rfTaxGroups).map(([dimension,label])=>`<optgroup label="${escape(label)}">${registry
-    .filter(r=>r.dimension===dimension).map(r=>rfOpt(r.pin,r.display)).join("")}</optgroup>`).join("");
+  const matchesTaxonomy=(row,pin)=>row.pin===pin || row.typology.includes(pin);
+  const typologyOptions = kind => Object.entries(rfTaxGroups).map(([dimension,label])=>{
+    const choices = registry.filter(r=>r.dimension===dimension && (!kind || dimension==="family" ||
+      entries.some(row=>row.kind===kind && matchesTaxonomy(row,r.pin))));
+    return choices.length ? `<optgroup label="${escape(label)}">${choices.map(r=>rfOpt(r.pin,r.display)).join("")}</optgroup>` : "";
+  }).join("");
   const requests = data.queue.map(q=>rfOpt(q.pin,q.pin+" · "+(q.stale?"Base périmée":(rfStates[q.state]||q.state)))).join("");
   el.innerHTML = `<div class="rf-toolbar">
     <nav class="rf-nav" aria-label="Espaces Reasoning Foundry">${Object.entries(sections)
@@ -322,7 +326,7 @@ function rfWorkspace(el, data, seq, previous) {
         <div class="rf-filters">
           <label>Rechercher<input name="search" type="search" placeholder="Titre, contenu ou identifiant"></label>
           <label>Type de fiche<select name="kind">${kinds.map(k=>rfOpt(k,rfRecordTypes[k]||k)).join("")}</select></label>
-          <label>Filtrer par typologie<select name="taxonomy" aria-describedby="rf-tax-hint">${rfOpt("","Tous")}${typologyOptions}</select></label>
+          <label>Filtrer par typologie<select name="taxonomy" aria-describedby="rf-tax-hint"></select></label>
           <p id="rf-tax-hint" class="muted">Famille, sujet, catégorie ou problème</p>
         </div>
         <p id="rf-result-count" class="rf-count" role="status"></p><ul id="rf-record-list" aria-label="Fiches"></ul>
@@ -352,7 +356,7 @@ function rfWorkspace(el, data, seq, previous) {
       <label id="rf-source-url" hidden>Référence URL<input name="url" type="url" required maxlength="2048"></label>
     </div>
     <details><summary>Associer une typologie (facultatif)</summary>
-    <label>Liens de typologie<select name="typology" multiple>${typologyOptions}</select></label></details>
+    <label>Liens de typologie<select name="typology" multiple>${typologyOptions()}</select></label></details>
     <label><span id="rf-change-label">Changement ou avis</span><textarea name="requested_change" required maxlength="4000"></textarea></label>
     <label>Justification<textarea name="rationale" required maxlength="4000"></textarea></label>
     <label>Confidentialité<select name="sensitivity">${rfOpt("synthetic","Synthétique")}${rfOpt("cleared","Anonymisée et autorisée")}${rfOpt("restricted","Restreinte · traitement bloqué")}</select></label>
@@ -503,7 +507,6 @@ function rfWorkspace(el, data, seq, previous) {
   }
   const searchTerms=query=>normalize(query.trim()).split(/\s+/);
   const matchesSearch=(row,terms)=>terms.every(term=>row.search.includes(term));
-  const matchesTaxonomy=(row,pin)=>row.pin===pin || row.typology.includes(pin);
   function rowsMatching() {
     const terms=searchTerms(state.search);
     return entries.filter(row=>row.kind===state.kind &&
@@ -530,15 +533,21 @@ function rfWorkspace(el, data, seq, previous) {
     if (!narrow() || state.mobileDetail) inspect(state.pin);
   }
   const kindInput=$("[name=kind]"), taxInput=$("[name=taxonomy]"), searchInput=$("[name=search]");
+  function refreshTaxonomy(kind, selected) {
+    taxInput.innerHTML=rfOpt("","Tous")+typologyOptions(kind);
+    taxInput.value=selected;
+    if (taxInput.selectedIndex===-1) taxInput.value="";
+  }
   kindInput.value=kinds.includes(state.kind)?state.kind:kinds[0];
-  if ([...taxInput.options].some(option=>option.value===state.tax)) taxInput.value=state.tax;
+  refreshTaxonomy(kindInput.value,state.tax);
   state.kind=kindInput.value;
   state.tax=taxInput.value;
   searchInput.value=state.search;
   function updateFilters() {
-    if (state.kind!==kindInput.value && kindInput.value!=="scenario" &&
-        !entries.some(row=>row.kind===kindInput.value && matchesTaxonomy(row,state.tax))) {
-      taxInput.value="";
+    if (state.kind!==kindInput.value) {
+      const keep=kindInput.value==="scenario" ||
+        entries.some(row=>row.kind===kindInput.value && matchesTaxonomy(row,state.tax));
+      refreshTaxonomy(kindInput.value,keep?state.tax:"");
     }
     state.kind=kindInput.value;
     state.tax=taxInput.value;
