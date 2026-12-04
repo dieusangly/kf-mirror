@@ -8,7 +8,7 @@ const sourceForm = document.querySelector("#source-form");
 const reviewForm = document.querySelector("#review-form");
 const typologyForm = document.querySelector("#typology-form");
 const withdrawForm = document.querySelector("#withdraw-form");
-const pages = ["cases", "sources", "typologies", "history", "faq"];
+const pages = ["cases", "sources", "typologies", "foundry", "history", "faq"];
 const details = new Map();
 const dateFormat = new Intl.DateTimeFormat("fr-FR", {dateStyle: "medium", timeStyle: "short"});
 const kinds = {synthetic: "Pilote synthétique", source_backed: "Règles sourcées"};
@@ -388,6 +388,8 @@ function render(focusCase = false) {
   if (currentPage === "sources") renderSources();
   if (currentPage === "typologies") renderTypologies();
   if (currentPage === "history") renderHistory(sequence);
+  if (catalog.foundry && ["history", "foundry"].includes(currentPage)) renderFoundry(sequence, currentPage);
+  if (currentPage === "foundry" && !catalog.foundry) document.querySelector("#rf-content").textContent = "Inventaire indisponible.";
 }
 
 function openForm(form) {
@@ -486,7 +488,7 @@ function showSignedOut(message) {
   details.clear();
   for (const page of pages) document.getElementById(page).hidden = true;
   for (const id of ["case-count", "case-links", "case-detail", "contributed-sources", "corpus-sources",
-    "coverage", "proposals", "history-entries", "account-name", "review-context", "withdraw-target"]) {
+    "coverage", "proposals", "rf-content", "rf-history", "history-entries", "account-name", "review-context", "withdraw-target"]) {
     document.getElementById(id).replaceChildren();
   }
   for (const dialog of document.querySelectorAll("dialog")) {
@@ -629,6 +631,8 @@ async function showSignedIn(profile) {
     const loaded = await Promise.all([jsonRequest("/api/catalog"), jsonRequest("/api/contributions")]);
     if (session !== sessionSequence) return;
     [catalog, contributions] = loaded;
+    document.querySelector('[data-page="foundry"]').hidden = !catalog.foundry;
+    document.querySelector('[data-page="cases"]').textContent = catalog.foundry ? "Scénarios historiques" : "Scénarios";
     addOptions(filters.elements.family, Object.entries(catalog.families).map(([code, label]) => [code, code + " — " + label]), true);
     addOptions(filters.elements.category, Object.entries(catalog.categories).map(([code, label]) => [code, code + " — " + label]), true);
     addOptions(reviewForm.elements.section, catalog.review_sections.map((label) => [label, label]));

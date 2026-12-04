@@ -1,0 +1,109 @@
+[
+  {
+    "kind": "source",
+    "id": "parcel-policy",
+    "schema_version": "rf-2",
+    "version": 1,
+    "origin": {
+      "kind": "fixture",
+      "actor": "parcel fixture author"
+    },
+    "rights": {
+      "basis": "Synthetic parcel fixture, engineering and review only.",
+      "status": "restricted",
+      "allowed_uses": [
+        "engineering",
+        "review"
+      ]
+    },
+    "edition": "fixture-1",
+    "publisher": "Fictional parcel desk",
+    "authority": "fictional policy",
+    "jurisdiction": "fictional",
+    "uri": "urn:rf:fixture:parcel-policy",
+    "retrieved_on": "2026-11-27",
+    "media_type": "text/html",
+    "path": "parcel-policy.html",
+    "sha256": "28a74351e50bcafedcb07f72759a2929d47f5b979e5f9e9e24fb37091cf53f7d",
+    "review_state": "candidate",
+    "captured_at": "2026-11-27T12:00:00Z",
+    "admission": "admitted",
+    "access": "local fixture only"
+  },
+  {
+    "kind": "passage",
+    "id": "inspection-clause",
+    "schema_version": "rf-2",
+    "version": 1,
+    "origin": {
+      "kind": "fixture",
+      "actor": "parcel fixture author"
+    },
+    "rights": {
+      "basis": "Synthetic parcel fixture, engineering and review only.",
+      "status": "restricted",
+      "allowed_uses": [
+        "engineering",
+        "review"
+      ]
+    },
+    "source": "parcel-policy@1",
+    "locator": {
+      "element_id": "inspection",
+      "start": 0,
+      "end": 36
+    },
+    "excerpt": "A sealed parcel requires inspection."
+  },
+  {
+    "kind": "scenario",
+    "id": "parcel-a.en",
+    "schema_version": "rf-2",
+    "version": 1,
+    "origin": {
+      "kind": "fixture",
+      "actor": "parcel fixture author"
+    },
+    "rights": {
+      "basis": "Synthetic parcel fixture, engineering and review only.",
+      "status": "restricted",
+      "allowed_uses": [
+        "engineering",
+        "review"
+      ]
+    },
+    "group": "parcel-seal",
+    "complexity": "Single fictional rule, one supplied fact.",
+    "opportunities": [
+      "parcel-opportunity@1"
+    ],
+    "input": {
+      "case_id": "parcel-a",
+      "locale": "en",
+      "facts": [
+        {
+          "id": "seal-a",
+          "text": "Parcel A is sealed.",
+          "origin": "synthetic"
+        }
+      ],
+      "task": "Does Parcel A require inspection?",
+      "scope": "Fictional parcel desk",
+      "jurisdiction": "fictional",
+      "assessment_date": "2026-11-27",
+      "sources": [
+        "parcel-policy@1"
+      ],
+      "access": "listed_originals_only",
+      "corpus_version": "parcel-corpus-1",
+      "actor": "fictional desk operator"
+    },
+    "model": "parcel-model@1",
+    "typology": [
+      "parcel-family@1",
+      "parcel-topic@1",
+      "parcel-category@1",
+      "parcel-problem@1"
+    ]
+  }
+]

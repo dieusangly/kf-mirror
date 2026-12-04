@@ -1,0 +1,797 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:knowledge-foundry:reasoning-foundry:2",
+  "title": "Reasoning Foundry record",
+  "type": "object",
+  "required": ["schema_version", "kind", "id", "version", "origin", "rights"],
+  "properties": {
+    "schema_version": {"const": "rf-2"},
+    "id": {"$ref": "#/$defs/id"},
+    "version": {"type": "integer", "minimum": 1},
+    "origin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "actor"],
+      "properties": {
+        "kind": {"enum": ["human", "deterministic_generator", "model", "tool", "fixture"]},
+        "actor": {"$ref": "#/$defs/text"}
+      }
+    },
+    "rights": {"$ref": "#/$defs/rights"},
+    "supersedes": {"$ref": "#/$defs/link"},
+    "change_reason": {"$ref": "#/$defs/text"},
+    "impact_scope": {"$ref": "#/$defs/scope_binding"}
+  },
+  "oneOf": [
+    {"$ref": "#/$defs/source"},
+    {"$ref": "#/$defs/passage"},
+    {"$ref": "#/$defs/knowledge"},
+    {"$ref": "#/$defs/opportunity"},
+    {"$ref": "#/$defs/scenario"},
+    {"$ref": "#/$defs/reference"},
+    {"$ref": "#/$defs/trajectory"},
+    {"$ref": "#/$defs/judgment"},
+    {"$ref": "#/$defs/review"},
+    {"$ref": "#/$defs/export"},
+    {"$ref": "#/$defs/typology"},
+    {"$ref": "#/$defs/vocabulary"},
+    {"$ref": "#/$defs/model"},
+    {"$ref": "#/$defs/capability"},
+    {"$ref": "#/$defs/contribution"},
+    {"$ref": "#/$defs/mode"},
+    {"$ref": "#/$defs/event"},
+    {"$ref": "#/$defs/request"},
+    {"$ref": "#/$defs/result"},
+    {"$ref": "#/$defs/release"}
+  ],
+  "unevaluatedProperties": false,
+  "$defs": {
+    "text": {"type": "string", "minLength": 1, "pattern": "\\S"},
+    "id": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9:._-]*$"},
+    "link": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9:._-]*@[1-9][0-9]*$"},
+    "links": {"type": "array", "items": {"$ref": "#/$defs/link"}, "uniqueItems": true},
+    "evidence": {"$ref": "#/$defs/links", "minItems": 1},
+    "texts": {"type": "array", "items": {"$ref": "#/$defs/text"}, "uniqueItems": true},
+    "ids": {"type": "array", "items": {"$ref": "#/$defs/id"}, "uniqueItems": true},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "date": {"type": "string", "format": "date"},
+    "rights": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["basis", "status", "allowed_uses"],
+      "properties": {
+        "basis": {"$ref": "#/$defs/text"},
+        "status": {"enum": ["confirmed", "unresolved", "restricted"]},
+        "allowed_uses": {"type": "array", "uniqueItems": true, "items": {"enum": ["engineering", "demo", "review", "training"]}}
+      },
+      "if": {"properties": {"allowed_uses": {"contains": {"const": "training"}}}},
+      "then": {"properties": {"status": {"const": "confirmed"}}}
+    },
+    "review_state": {
+      "enum": [
+        "candidate",
+        "pending_review",
+        "accepted",
+        "rejected",
+        "requires_revision",
+        "superseded",
+        "withdrawn",
+        "disputed"
+      ]
+    },
+    "source": {
+      "required": [
+        "edition",
+        "publisher",
+        "authority",
+        "jurisdiction",
+        "uri",
+        "retrieved_on",
+        "media_type",
+        "path",
+        "sha256",
+        "review_state",
+        "captured_at",
+        "admission",
+        "access"
+      ],
+      "properties": {
+        "kind": {"const": "source"},
+        "edition": {"$ref": "#/$defs/text"},
+        "publisher": {"$ref": "#/$defs/text"},
+        "authority": {"$ref": "#/$defs/text"},
+        "jurisdiction": {"$ref": "#/$defs/text"},
+        "uri": {"type": "string", "format": "uri", "pattern": "^(https?://[^/\\s]+(/\\S*)?|urn:[^\\s]+)$"},
+        "retrieved_on": {"$ref": "#/$defs/date"},
+        "published_on": {"$ref": "#/$defs/date"},
+        "effective_from": {"$ref": "#/$defs/date"},
+        "effective_until": {"$ref": "#/$defs/date"},
+        "media_type": {"enum": ["text/html", "application/pdf"]},
+        "path": {"$ref": "#/$defs/text"},
+        "sha256": {"$ref": "#/$defs/sha256"},
+        "review_state": {"$ref": "#/$defs/review_state"},
+        "captured_at": {"$ref": "#/$defs/timestamp"},
+        "admission": {"enum": ["proposed", "admitted", "rejected", "withdrawn"]},
+        "access": {"$ref": "#/$defs/text"}
+      }
+    },
+    "locator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start", "end"],
+      "oneOf": [{"required": ["element_id"]}, {"required": ["page"]}],
+      "properties": {
+        "element_id": {"$ref": "#/$defs/text"},
+        "page": {"type": "integer", "minimum": 1},
+        "start": {"type": "integer", "minimum": 0},
+        "end": {"type": "integer", "minimum": 1}
+      }
+    },
+    "passage": {
+      "required": ["source", "locator", "excerpt"],
+      "properties": {
+        "kind": {"const": "passage"},
+        "source": {"$ref": "#/$defs/link"},
+        "locator": {"$ref": "#/$defs/locator"},
+        "excerpt": {"$ref": "#/$defs/text"}
+      }
+    },
+    "knowledge": {
+      "required": [
+        "category",
+        "statement",
+        "subject",
+        "modality",
+        "scope",
+        "derivation",
+        "passages",
+        "ambiguities",
+        "review_state",
+        "vocabulary",
+        "premises",
+        "conclusions",
+        "conditions",
+        "exceptions",
+        "dependencies",
+        "quantitative",
+        "temporal",
+        "applicability"
+      ],
+      "properties": {
+        "kind": {"const": "knowledge"},
+        "category": {
+          "enum": ["definition", "fact", "rule", "condition", "exception", "constraint", "dependency", "relation"]
+        },
+        "statement": {"$ref": "#/$defs/text"},
+        "subject": {"$ref": "#/$defs/text"},
+        "modality": {"$ref": "#/$defs/text"},
+        "scope": {"$ref": "#/$defs/text"},
+        "derivation": {"enum": ["explicit", "derived"]},
+        "passages": {"$ref": "#/$defs/evidence"},
+        "ambiguities": {"$ref": "#/$defs/texts"},
+        "review_state": {"$ref": "#/$defs/review_state"},
+        "vocabulary": {"$ref": "#/$defs/evidence"},
+        "premises": {"type": "array", "items": {"$ref": "#/$defs/expression"}},
+        "conclusions": {"type": "array", "items": {"$ref": "#/$defs/expression"}},
+        "conditions": {"$ref": "#/$defs/links"},
+        "exceptions": {"$ref": "#/$defs/links"},
+        "dependencies": {"$ref": "#/$defs/links"},
+        "quantitative": {"type": "array", "items": {"$ref": "#/$defs/constraint"}},
+        "temporal": {"type": "array", "items": {"$ref": "#/$defs/constraint"}},
+        "applicability": {"$ref": "#/$defs/text"}
+      }
+    },
+    "opportunity": {
+      "required": [
+        "question",
+        "knowledge",
+        "complexity",
+        "verification",
+        "priority",
+        "typology",
+        "model",
+        "sources",
+        "operations",
+        "feasibility",
+        "coverage",
+        "gaps"
+      ],
+      "properties": {
+        "kind": {"const": "opportunity"},
+        "question": {"$ref": "#/$defs/text"},
+        "knowledge": {"$ref": "#/$defs/evidence"},
+        "complexity": {"$ref": "#/$defs/text"},
+        "verification": {"$ref": "#/$defs/text"},
+        "priority": {"enum": ["low", "medium", "high"]},
+        "typology": {"$ref": "#/$defs/evidence"},
+        "model": {"$ref": "#/$defs/link"},
+        "sources": {"$ref": "#/$defs/evidence"},
+        "operations": {"$ref": "#/$defs/texts"},
+        "feasibility": {"$ref": "#/$defs/text"},
+        "coverage": {"$ref": "#/$defs/text"},
+        "gaps": {"$ref": "#/$defs/texts"}
+      }
+    },
+    "fact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "text", "origin"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "text": {"$ref": "#/$defs/text"},
+        "origin": {"enum": ["synthetic", "approved_anonymized"]}
+      }
+    },
+    "solver_input": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "case_id",
+        "locale",
+        "facts",
+        "task",
+        "scope",
+        "jurisdiction",
+        "assessment_date",
+        "corpus_version",
+        "sources",
+        "access",
+        "actor"
+      ],
+      "properties": {
+        "case_id": {"$ref": "#/$defs/id"},
+        "locale": {"type": "string", "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]+)*$"},
+        "facts": {"type": "array", "items": {"$ref": "#/$defs/fact"}},
+        "task": {"$ref": "#/$defs/text"},
+        "scope": {"$ref": "#/$defs/text"},
+        "jurisdiction": {"$ref": "#/$defs/text"},
+        "assessment_date": {"$ref": "#/$defs/date"},
+        "corpus_version": {"$ref": "#/$defs/text"},
+        "sources": {"$ref": "#/$defs/evidence"},
+        "access": {"const": "listed_originals_only"},
+        "actor": {"$ref": "#/$defs/text"}
+      }
+    },
+    "scenario": {
+      "required": ["input", "group", "complexity", "opportunities", "model", "typology"],
+      "properties": {
+        "kind": {"const": "scenario"},
+        "input": {"$ref": "#/$defs/solver_input"},
+        "group": {"$ref": "#/$defs/id"},
+        "complexity": {"$ref": "#/$defs/text"},
+        "opportunities": {"$ref": "#/$defs/evidence"},
+        "model": {"$ref": "#/$defs/link"},
+        "typology": {"$ref": "#/$defs/evidence"}
+      }
+    },
+    "reference": {
+      "required": ["scenario", "decisions", "findings", "missing_facts", "alternatives", "passages", "independent_review"],
+      "properties": {
+        "kind": {"const": "reference"},
+        "scenario": {"$ref": "#/$defs/link"},
+        "decisions": {"$ref": "#/$defs/texts", "minItems": 1},
+        "findings": {"$ref": "#/$defs/texts"},
+        "missing_facts": {"$ref": "#/$defs/texts"},
+        "alternatives": {"$ref": "#/$defs/texts"},
+        "passages": {"$ref": "#/$defs/evidence"},
+        "independent_review": {"enum": ["pending", "accepted", "revise", "rejected"]},
+        "encoding_sha256": {"$ref": "#/$defs/sha256"},
+        "query_sha256": {"$ref": "#/$defs/sha256"},
+        "certificate_sha256": {"$ref": "#/$defs/sha256"},
+        "adapter_semantics": {"$ref": "#/$defs/text"},
+        "adapter_version": {"$ref": "#/$defs/text"}
+      },
+      "dependentRequired": {
+        "encoding_sha256": ["adapter_semantics", "adapter_version"],
+        "query_sha256": ["adapter_semantics", "adapter_version"],
+        "certificate_sha256": ["adapter_semantics", "adapter_version"]
+      }
+    },
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "action", "depends_on", "output", "passages", "facts"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "action": {"$ref": "#/$defs/text"},
+        "depends_on": {"$ref": "#/$defs/ids"},
+        "output": {"$ref": "#/$defs/text"},
+        "passages": {"$ref": "#/$defs/links"},
+        "tool_observation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["tool", "result"],
+          "properties": {"tool": {"$ref": "#/$defs/text"}, "result": {"$ref": "#/$defs/text"}}
+        },
+        "facts": {"$ref": "#/$defs/ids"}
+      }
+    },
+    "trajectory": {
+      "required": ["scenario", "provider", "model", "steps", "final_answer", "termination", "manifest_sha256", "effort"],
+      "properties": {
+        "kind": {"const": "trajectory"},
+        "scenario": {"$ref": "#/$defs/link"},
+        "provider": {"$ref": "#/$defs/text"},
+        "model": {"$ref": "#/$defs/text"},
+        "steps": {"type": "array", "items": {"$ref": "#/$defs/step"}},
+        "final_answer": {"type": ["string", "null"]},
+        "termination": {"$ref": "#/$defs/text"},
+        "manifest_sha256": {"$ref": "#/$defs/sha256"},
+        "effort": {"$ref": "#/$defs/text"}
+      }
+    },
+    "judgment": {
+      "required": [
+        "trajectory",
+        "step_id",
+        "dimension",
+        "outcome",
+        "verifier",
+        "reason",
+        "affected_descendants",
+        "capability",
+        "reference",
+        "passages",
+        "controls"
+      ],
+      "properties": {
+        "kind": {"const": "judgment"},
+        "trajectory": {"$ref": "#/$defs/link"},
+        "step_id": {"$ref": "#/$defs/id"},
+        "dimension": {"$ref": "#/$defs/text"},
+        "outcome": {
+          "enum": [
+            "valid",
+            "invalid",
+            "insufficient_support",
+            "unsupported_by_verifier",
+            "requires_review",
+            "not_applicable"
+          ]
+        },
+        "verifier": {"$ref": "#/$defs/text"},
+        "reason": {"$ref": "#/$defs/text"},
+        "affected_descendants": {"$ref": "#/$defs/ids"},
+        "capability": {"$ref": "#/$defs/link"},
+        "reference": {"$ref": "#/$defs/links"},
+        "passages": {"$ref": "#/$defs/links"},
+        "controls": {"$ref": "#/$defs/texts"}
+      }
+    },
+    "required_reviews": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "oneOf": [
+          {"$ref": "#/$defs/text"},
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["target", "purpose", "role"],
+            "properties": {
+              "target": {"$ref": "#/$defs/link"},
+              "purpose": {"$ref": "#/$defs/text"},
+              "role": {"enum": ["expert", "owner", "independent_reviewer"]}
+            }
+          }
+        ]
+      }
+    },
+    "review": {
+      "required": ["target", "actor", "role", "timestamp", "decision", "reason", "mode"],
+      "properties": {
+        "kind": {"const": "review"},
+        "target": {"$ref": "#/$defs/link"},
+        "actor": {"$ref": "#/$defs/text"},
+        "role": {"enum": ["author", "machine", "independent_reviewer", "expert", "owner"]},
+        "purpose": {"$ref": "#/$defs/text"},
+        "timestamp": {"$ref": "#/$defs/timestamp"},
+        "decision": {"enum": ["pending", "accepted", "revise", "rejected"]},
+        "reason": {"$ref": "#/$defs/text"},
+        "supersedes": {"$ref": "#/$defs/link"},
+        "mode": {"$ref": "#/$defs/mode_value"}
+      }
+    },
+    "export": {
+      "required": ["target", "review", "split_group", "eligible_types", "source_rights", "provider_rights", "release"],
+      "properties": {
+        "kind": {"const": "export"},
+        "target": {"$ref": "#/$defs/link"},
+        "review": {"$ref": "#/$defs/link"},
+        "split_group": {"$ref": "#/$defs/id"},
+        "eligible_types": {"type": "array", "uniqueItems": true, "items": {"enum": ["demo", "sft", "process_supervision", "rlvr"]}},
+        "source_rights": {"$ref": "#/$defs/rights"},
+        "provider_rights": {"$ref": "#/$defs/rights"},
+        "release": {"$ref": "#/$defs/link"}
+      }
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$"
+    },
+    "mode_value": {"enum": ["demonstration", "production"]},
+    "pins": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/link"},
+      "additionalProperties": {"$ref": "#/$defs/sha256"}
+    },
+    "scope_binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jurisdiction", "authority", "topics"],
+      "properties": {
+        "jurisdiction": {"$ref": "#/$defs/text"},
+        "authority": {"$ref": "#/$defs/text"},
+        "topics": {"$ref": "#/$defs/texts"},
+        "effective_from": {"$ref": "#/$defs/date"},
+        "effective_until": {"$ref": "#/$defs/date"}
+      }
+    },
+    "result_kind": {
+      "enum": [
+        "source",
+        "passage",
+        "typology",
+        "vocabulary",
+        "knowledge",
+        "model",
+        "opportunity",
+        "scenario",
+        "reference",
+        "trajectory",
+        "capability",
+        "judgment",
+        "review"
+      ]
+    },
+    "contribution_kind": {
+      "enum": [
+        "new_source",
+        "revised_source",
+        "family",
+        "topic",
+        "category",
+        "problem",
+        "case",
+        "knowledge_correction",
+        "scenario_correction",
+        "trajectory_correction",
+        "positive_review",
+        "negative_review",
+        "no_action"
+      ]
+    },
+    "operation": {
+      "enum": [
+        "discover_update_knowledge",
+        "generate_revise_scenarios",
+        "generate_revise_trajectories",
+        "verify_revalidate",
+        "review_release_export"
+      ]
+    },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["max_calls", "max_cost_usd"],
+      "properties": {"max_calls": {"type": "integer", "minimum": 0}, "max_cost_usd": {"type": "number", "minimum": 0}}
+    },
+    "typology": {
+      "required": ["dimension", "label", "definition", "scope", "parents", "related", "aliases", "review_state"],
+      "properties": {
+        "kind": {"const": "typology"},
+        "dimension": {"enum": ["family", "topic", "category", "problem"]},
+        "label": {"$ref": "#/$defs/text"},
+        "definition": {"$ref": "#/$defs/text"},
+        "scope": {"$ref": "#/$defs/text"},
+        "parents": {"$ref": "#/$defs/links"},
+        "related": {"$ref": "#/$defs/links"},
+        "aliases": {"$ref": "#/$defs/texts"},
+        "review_state": {"$ref": "#/$defs/review_state"}
+      }
+    },
+    "vocabulary": {
+      "required": ["declaration", "meaning", "arguments", "distinctions", "scope", "passages", "rationale", "review_state"],
+      "properties": {
+        "kind": {"const": "vocabulary"},
+        "declaration": {"enum": ["concept", "entity_type", "predicate", "relation"]},
+        "meaning": {"$ref": "#/$defs/text"},
+        "arguments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["role", "type"],
+            "properties": {"role": {"$ref": "#/$defs/id"}, "type": {"$ref": "#/$defs/link"}}
+          }
+        },
+        "distinctions": {"$ref": "#/$defs/texts"},
+        "scope": {"$ref": "#/$defs/text"},
+        "passages": {"$ref": "#/$defs/links"},
+        "rationale": {"$ref": "#/$defs/text"},
+        "review_state": {"$ref": "#/$defs/review_state"}
+      }
+    },
+    "expression": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["vocabulary", "arguments"],
+      "properties": {"vocabulary": {"$ref": "#/$defs/link"}, "arguments": {"type": "array", "items": {"$ref": "#/$defs/text"}}}
+    },
+    "constraint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["semantics", "expression", "unit"],
+      "properties": {
+        "semantics": {"$ref": "#/$defs/text"},
+        "expression": {"$ref": "#/$defs/text"},
+        "unit": {"$ref": "#/$defs/text"}
+      }
+    },
+    "model": {
+      "required": [
+        "vocabulary",
+        "knowledge",
+        "sources",
+        "typology",
+        "schema_versions",
+        "checks",
+        "reviews",
+        "gaps",
+        "generation_scope",
+        "review_state"
+      ],
+      "properties": {
+        "kind": {"const": "model"},
+        "vocabulary": {"$ref": "#/$defs/evidence"},
+        "knowledge": {"$ref": "#/$defs/evidence"},
+        "sources": {"$ref": "#/$defs/evidence"},
+        "typology": {"$ref": "#/$defs/evidence"},
+        "schema_versions": {"$ref": "#/$defs/texts"},
+        "checks": {"$ref": "#/$defs/texts"},
+        "reviews": {"$ref": "#/$defs/links"},
+        "gaps": {"$ref": "#/$defs/texts"},
+        "generation_scope": {"$ref": "#/$defs/links"},
+        "review_state": {"$ref": "#/$defs/review_state"}
+      }
+    },
+    "capability": {
+      "required": ["operation", "semantics", "applicability", "backend", "backend_version", "controls"],
+      "properties": {
+        "kind": {"const": "capability"},
+        "operation": {"$ref": "#/$defs/text"},
+        "semantics": {"$ref": "#/$defs/text"},
+        "applicability": {"$ref": "#/$defs/text"},
+        "backend": {"$ref": "#/$defs/text"},
+        "backend_version": {"$ref": "#/$defs/text"},
+        "controls": {"$ref": "#/$defs/texts"}
+      }
+    },
+    "contribution": {
+      "required": [
+        "category",
+        "submitter",
+        "submitted_at",
+        "requested_change",
+        "targets",
+        "inputs",
+        "rationale",
+        "typology",
+        "sensitivity",
+        "original_mode",
+        "eligible",
+        "admission",
+        "promotion_of"
+      ],
+      "properties": {
+        "kind": {"const": "contribution"},
+        "category": {"$ref": "#/$defs/contribution_kind"},
+        "submitter": {"$ref": "#/$defs/text"},
+        "submitted_at": {"$ref": "#/$defs/timestamp"},
+        "requested_change": {"$ref": "#/$defs/text"},
+        "targets": {"$ref": "#/$defs/links"},
+        "inputs": {"$ref": "#/$defs/links"},
+        "rationale": {"$ref": "#/$defs/text"},
+        "typology": {"$ref": "#/$defs/links"},
+        "sensitivity": {"enum": ["synthetic", "cleared", "restricted"]},
+        "original_mode": {"$ref": "#/$defs/mode_value"},
+        "eligible": {"type": "boolean"},
+        "admission": {
+          "enum": ["recorded", "submitted", "admitted", "rejected", "needs_clarification", "withdrawn", "no_action"]
+        },
+        "promotion_of": {"$ref": "#/$defs/links"}
+      }
+    },
+    "mode": {
+      "required": ["active", "actor", "scope", "timestamp"],
+      "properties": {
+        "kind": {"const": "mode"},
+        "active": {"$ref": "#/$defs/mode_value"},
+        "actor": {"$ref": "#/$defs/text"},
+        "scope": {"$ref": "#/$defs/text"},
+        "timestamp": {"$ref": "#/$defs/timestamp"}
+      }
+    },
+    "event": {
+      "required": ["actor", "timestamp", "subject", "original_mode", "transition", "status", "linked"],
+      "properties": {
+        "kind": {"const": "event"},
+        "actor": {"$ref": "#/$defs/text"},
+        "timestamp": {"$ref": "#/$defs/timestamp"},
+        "subject": {"$ref": "#/$defs/link"},
+        "original_mode": {"$ref": "#/$defs/mode_value"},
+        "transition": {
+          "enum": ["configure", "submit", "promote", "qualify", "authorize", "recheck", "execution", "receive", "review"]
+        },
+        "status": {
+          "enum": [
+            "demonstration",
+            "production",
+            "recorded",
+            "submitted",
+            "admitted",
+            "withdrawn",
+            "rejected",
+            "needs_clarification",
+            "no_action",
+            "authorized",
+            "running",
+            "blocked",
+            "failed",
+            "cancelled",
+            "result_received",
+            "pending_review",
+            "pending",
+            "accepted",
+            "revise"
+          ]
+        },
+        "linked": {"$ref": "#/$defs/links"}
+      }
+    },
+    "request": {
+      "required": [
+        "path",
+        "contributions",
+        "base",
+        "base_sha256",
+        "inputs",
+        "targets",
+        "scope",
+        "operations",
+        "rationale",
+        "exclusions",
+        "gaps",
+        "outputs",
+        "budget",
+        "access",
+        "output_kinds",
+        "required_review",
+        "mode",
+        "authorized_by",
+        "state",
+        "no_generation"
+      ],
+      "properties": {
+        "kind": {"const": "request"},
+        "path": {"enum": ["initial", "incremental"]},
+        "contributions": {"$ref": "#/$defs/links"},
+        "base": {"$ref": "#/$defs/link"},
+        "base_sha256": {"$ref": "#/$defs/sha256"},
+        "inputs": {"$ref": "#/$defs/pins"},
+        "targets": {"$ref": "#/$defs/ids"},
+        "scope": {"$ref": "#/$defs/scope_binding"},
+        "operations": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/operation"}},
+        "rationale": {"$ref": "#/$defs/text"},
+        "exclusions": {"$ref": "#/$defs/texts"},
+        "gaps": {"$ref": "#/$defs/texts"},
+        "outputs": {"$ref": "#/$defs/ids"},
+        "budget": {"$ref": "#/$defs/budget"},
+        "access": {"$ref": "#/$defs/text"},
+        "output_kinds": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/id"},
+          "additionalProperties": {"$ref": "#/$defs/result_kind"}
+        },
+        "required_review": {"$ref": "#/$defs/required_reviews"},
+        "mode": {"const": "production"},
+        "authorized_by": {"$ref": "#/$defs/text"},
+        "state": {"enum": ["draft", "authorized", "running", "result_received", "failed", "blocked", "cancelled"]},
+        "no_generation": {"type": "boolean"}
+      }
+    },
+    "result": {
+      "required": [
+        "request",
+        "request_sha256",
+        "base",
+        "base_sha256",
+        "changes",
+        "impact_rationale",
+        "impact",
+        "checks",
+        "limitations",
+        "required_review",
+        "status",
+        "run"
+      ],
+      "properties": {
+        "kind": {"const": "result"},
+        "request": {"$ref": "#/$defs/link"},
+        "request_sha256": {"$ref": "#/$defs/sha256"},
+        "base": {"$ref": "#/$defs/link"},
+        "base_sha256": {"$ref": "#/$defs/sha256"},
+        "changes": {"$ref": "#/$defs/pins"},
+        "impact_rationale": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/link"},
+          "additionalProperties": {"$ref": "#/$defs/text"}
+        },
+        "impact": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["direct", "transitive", "possible", "unchanged"],
+          "properties": {
+            "direct": {"$ref": "#/$defs/links"},
+            "transitive": {"$ref": "#/$defs/links"},
+            "possible": {"$ref": "#/$defs/links"},
+            "unchanged": {"$ref": "#/$defs/links"}
+          }
+        },
+        "checks": {"$ref": "#/$defs/texts"},
+        "limitations": {"$ref": "#/$defs/texts"},
+        "required_review": {"$ref": "#/$defs/required_reviews"},
+        "status": {"const": "pending_review"},
+        "run": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["actor", "provider", "model", "effort", "timestamp", "inputs", "outputs", "calls", "cost_usd"],
+          "properties": {
+            "actor": {"$ref": "#/$defs/text"},
+            "provider": {"$ref": "#/$defs/text"},
+            "model": {"$ref": "#/$defs/text"},
+            "effort": {"$ref": "#/$defs/text"},
+            "timestamp": {"$ref": "#/$defs/timestamp"},
+            "inputs": {"$ref": "#/$defs/pins"},
+            "outputs": {"$ref": "#/$defs/pins"},
+            "calls": {"type": "integer", "minimum": 0},
+            "cost_usd": {"type": "number", "minimum": 0}
+          }
+        }
+      }
+    },
+    "release": {
+      "required": [
+        "base",
+        "records",
+        "inputs",
+        "reviews",
+        "judgments",
+        "rights_decision",
+        "authorized_by",
+        "timestamp",
+        "mode",
+        "use",
+        "supersessions",
+        "split_groups"
+      ],
+      "properties": {
+        "kind": {"const": "release"},
+        "base": {"anyOf": [{"$ref": "#/$defs/link"}, {"type": "null"}]},
+        "records": {"$ref": "#/$defs/pins"},
+        "inputs": {"$ref": "#/$defs/pins"},
+        "reviews": {"$ref": "#/$defs/links"},
+        "judgments": {"$ref": "#/$defs/links"},
+        "rights_decision": {"$ref": "#/$defs/text"},
+        "authorized_by": {"$ref": "#/$defs/text"},
+        "timestamp": {"$ref": "#/$defs/timestamp"},
+        "mode": {"const": "production"},
+        "use": {"enum": ["engineering", "demo", "training"]},
+        "supersessions": {"$ref": "#/$defs/links"},
+        "split_groups": {"$ref": "#/$defs/ids"}
+      }
+    }
+  },
+  "dependentRequired": {"supersedes": ["change_reason"], "change_reason": ["supersedes"]}
+}

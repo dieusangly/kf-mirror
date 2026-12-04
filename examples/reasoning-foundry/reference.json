@@ -1,0 +1,31 @@
+{
+  "kind": "reference",
+  "id": "inspection-answer.en",
+  "schema_version": "rf-2",
+  "version": 1,
+  "origin": {
+    "kind": "fixture",
+    "actor": "parcel fixture author"
+  },
+  "rights": {
+    "basis": "Synthetic parcel fixture, engineering and review only.",
+    "status": "restricted",
+    "allowed_uses": [
+      "engineering",
+      "review"
+    ]
+  },
+  "scenario": "parcel-a.en@1",
+  "decisions": [
+    "Parcel A requires inspection."
+  ],
+  "findings": [
+    "The supplied seal activates the fictional inspection rule."
+  ],
+  "missing_facts": [],
+  "alternatives": [],
+  "passages": [
+    "inspection-clause@1"
+  ],
+  "independent_review": "pending"
+}
