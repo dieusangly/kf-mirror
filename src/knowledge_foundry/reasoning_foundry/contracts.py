@@ -189,12 +189,12 @@ def _check_model_member(record, index):
         raise ValueError("typology outside pinned model")
     if record["kind"] == "scenario":
         if any(index[key]["model"] != record["model"] for key in record["opportunities"]):
-            raise ValueError("scenario and opportunity models differ")
+            raise ValueError("scenario and task models differ")
         sources = record["input"]["sources"]
     else:
         sources = record["sources"]
         if not set(record["knowledge"]) <= set(model["generation_scope"]):
-            raise ValueError("opportunity outside generation scope")
+            raise ValueError("task outside generation scope")
     if not set(sources) <= set(model["sources"]):
         raise ValueError("source outside model")
     dimensions = {index[key]["dimension"] for key in record["typology"]}

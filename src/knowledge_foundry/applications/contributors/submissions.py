@@ -34,7 +34,7 @@ def choice(data, key, choices):
     return value
 
 
-def source_fields(data):
+def source_fields(data, *, file_suffixes=FILE_SUFFIXES):
     mode = choice(data, 'mode', ('file', 'url'))
     fields = {
         'mode': mode,
@@ -55,8 +55,8 @@ def source_fields(data):
     filename = text_field(data, 'filename', 'Le nom du document', 240)
     if any(char in '/\\' or ord(char) < 32 for char in filename):
         raise ValueError('Le nom du fichier est invalide.')
-    if Path(filename).suffix.lower() not in FILE_SUFFIXES:
-        raise ValueError('Formats acceptés · PDF, DOCX, HTML et TXT.')
+    if Path(filename).suffix.lower() not in file_suffixes:
+        raise ValueError('Formats acceptés · ' + ', '.join(sorted(file_suffixes)))
     encoded = data.get('content')
     if not isinstance(encoded, str):
         raise ValueError('Sélectionnez un document.')

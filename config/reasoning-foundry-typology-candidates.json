@@ -1,0 +1,397 @@
+[
+  {
+    "schema_version": "rf-2",
+    "kind": "typology",
+    "id": "ty-droit-fiscal",
+    "version": 1,
+    "origin": {
+      "kind": "model",
+      "actor": "Codex · cadrage fiscal 20261204"
+    },
+    "rights": {
+      "basis": "Mandat T1 du propriétaire pour le catalogue interne. Droits sur les dérivés pour entraînement à établir.",
+      "status": "restricted",
+      "allowed_uses": [
+        "engineering",
+        "review"
+      ]
+    },
+    "dimension": "family",
+    "label": "Droit fiscal",
+    "definition": "Questions de fiscalité des entreprises relevant d’une édition datée du droit français.",
+    "scope": "Fiscalité française des entreprises · cadrage au 31 décembre 2024.",
+    "parents": [],
+    "related": [],
+    "aliases": [],
+    "review_state": "candidate"
+  },
+  {
+    "schema_version": "rf-2",
+    "kind": "typology",
+    "id": "ty-fisc-s-mere-fille",
+    "version": 1,
+    "origin": {
+      "kind": "model",
+      "actor": "Codex · cadrage fiscal 20261204"
+    },
+    "rights": {
+      "basis": "Mandat T1 du propriétaire pour le catalogue interne. Droits sur les dérivés pour entraînement à établir.",
+      "status": "restricted",
+      "allowed_uses": [
+        "engineering",
+        "review"
+      ]
+    },
+    "dimension": "topic",
+    "label": "Régime mère-fille",
+    "definition": "Traitement des produits de participation reçus par une société mère.",
+    "scope": "Fiscalité française des entreprises · cadrage au 31 décembre 2024.",
+    "parents": [],
+    "related": [
+      "ty-droit-fiscal@1"
+    ],
+    "aliases": [],
+    "review_state": "candidate"
+  },
+  {
+    "schema_version": "rf-2",
+    "kind": "typology",
+    "id": "ty-fisc-p-mere-fille",
+    "version": 1,
+    "origin": {
+      "kind": "model",
+      "actor": "Codex · cadrage fiscal 20261204"
+    },
+    "rights": {
+      "basis": "Mandat T1 du propriétaire pour le catalogue interne. Droits sur les dérivés pour entraînement à établir.",
+      "status": "restricted",
+      "allowed_uses": [
+        "engineering",
+        "review"
+      ]
+    },
+    "dimension": "problem",
+    "label": "Examiner une distribution reçue",
+    "definition": "Identifier les faits nécessaires à l’examen des titres et de la distribution.",
+    "scope": "Fiscalité française des entreprises · cadrage au 31 décembre 2024.",
+    "parents": [],
+    "related": [
+      "ty-droit-fiscal@1",
+      "ty-fisc-s-mere-fille@1"
+    ],
+    "aliases": [],
+    "review_state": "candidate"
+  },
+  {
+    "schema_version": "rf-2",
+    "kind": "typology",
+    "id": "ty-fisc-s-charges",
+    "version": 1,
+    "origin": {
+      "kind": "model",
+      "actor": "Codex · cadrage fiscal 20261204"
+    },
+    "rights": {
+      "basis": "Mandat T1 du propriétaire pour le catalogue interne. Droits sur les dérivés pour entraînement à établir.",
+      "status": "restricted",
+      "allowed_uses": [
+        "engineering",
+        "review"
+      ]
+    },
+    "dimension": "topic",
+    "label": "Déductibilité des charges",
+    "definition": "Prise en compte des charges dans la détermination du résultat imposable.",
+    "scope": "Fiscalité française des entreprises · cadrage au 31 décembre 2024.",
+    "parents": [],
+    "related": [
+      "ty-droit-fiscal@1"
+    ],
+    "aliases": [],
+    "review_state": "candidate"
+  },
+  {
+    "schema_version": "rf-2",
+    "kind": "typology",
+    "id": "ty-fisc-p-charges",
+    "version": 1,
+    "origin": {
+      "kind": "model",
+      "actor": "Codex · cadrage fiscal 20261204"
+    },
+    "rights": {
+      "basis": "Mandat T1 du propriétaire pour le catalogue interne. Droits sur les dérivés pour entraînement à établir.",
+      "status": "restricted",
+      "allowed_uses": [
+        "engineering",
+        "review"
+      ]
+    },
+    "dimension": "problem",
+    "label": "Justifier une charge comptabilisée",
+    "definition": "Examiner la nature, les pièces et le rattachement de la charge à l’exercice.",
+    "scope": "Fiscalité française des entreprises · cadrage au 31 décembre 2024.",
+    "parents": [],
+    "related": [
+      "ty-droit-fiscal@1",
+      "ty-fisc-s-charges@1"
+    ],
+    "aliases": [],
+    "review_state": "candidate"
+  },
+  {
+    "schema_version": "rf-2",
+    "kind": "typology",
+    "id": "ty-fisc-s-deficits",
+    "version": 1,
+    "origin": {
+      "kind": "model",
+      "actor": "Codex · cadrage fiscal 20261204"
+    },
+    "rights": {
+      "basis": "Mandat T1 du propriétaire pour le catalogue interne. Droits sur les dérivés pour entraînement à établir.",
+      "status": "restricted",
+      "allowed_uses": [
+        "engineering",
+        "review"
+      ]
+    },
+    "dimension": "topic",
+    "label": "Déficits fiscaux",
+    "definition": "Imputation d’un déficit d’une société soumise à l’impôt sur les sociétés.",
+    "scope": "Fiscalité française des entreprises · cadrage au 31 décembre 2024.",
+    "parents": [],
+    "related": [
+      "ty-droit-fiscal@1"
+    ],
+    "aliases": [],
+    "review_state": "candidate"
+  },
+  {
+    "schema_version": "rf-2",
+    "kind": "typology",
+    "id": "ty-fisc-p-deficits",
+    "version": 1,
+    "origin": {
+      "kind": "model",
+      "actor": "Codex · cadrage fiscal 20261204"
+    },
+    "rights": {
+      "basis": "Mandat T1 du propriétaire pour le catalogue interne. Droits sur les dérivés pour entraînement à établir.",
+      "status": "restricted",
+      "allowed_uses": [
+        "engineering",
+        "review"
+      ]
+    },
+    "dimension": "problem",
+    "label": "Délimiter le report d’un déficit",
+    "definition": "Distinguer le sens du report, les exercices et les montants à vérifier.",
+    "scope": "Fiscalité française des entreprises · cadrage au 31 décembre 2024.",
+    "parents": [],
+    "related": [
+      "ty-droit-fiscal@1",
+      "ty-fisc-s-deficits@1"
+    ],
+    "aliases": [],
+    "review_state": "candidate"
+  },
+  {
+    "schema_version": "rf-2",
+    "kind": "typology",
+    "id": "ty-fisc-s-tva",
+    "version": 1,
+    "origin": {
+      "kind": "model",
+      "actor": "Codex · cadrage fiscal 20261204"
+    },
+    "rights": {
+      "basis": "Mandat T1 du propriétaire pour le catalogue interne. Droits sur les dérivés pour entraînement à établir.",
+      "status": "restricted",
+      "allowed_uses": [
+        "engineering",
+        "review"
+      ]
+    },
+    "dimension": "topic",
+    "label": "TVA — droit à déduction",
+    "definition": "Conditions de la déduction de la TVA supportée par un assujetti.",
+    "scope": "Fiscalité française des entreprises · cadrage au 31 décembre 2024.",
+    "parents": [],
+    "related": [
+      "ty-droit-fiscal@1"
+    ],
+    "aliases": [],
+    "review_state": "candidate"
+  },
+  {
+    "schema_version": "rf-2",
+    "kind": "typology",
+    "id": "ty-fisc-p-tva",
+    "version": 1,
+    "origin": {
+      "kind": "model",
+      "actor": "Codex · cadrage fiscal 20261204"
+    },
+    "rights": {
+      "basis": "Mandat T1 du propriétaire pour le catalogue interne. Droits sur les dérivés pour entraînement à établir.",
+      "status": "restricted",
+      "allowed_uses": [
+        "engineering",
+        "review"
+      ]
+    },
+    "dimension": "problem",
+    "label": "Examiner la TVA sur un achat",
+    "definition": "Relier l’usage du bien, le justificatif et la période de déduction.",
+    "scope": "Fiscalité française des entreprises · cadrage au 31 décembre 2024.",
+    "parents": [],
+    "related": [
+      "ty-droit-fiscal@1",
+      "ty-fisc-s-tva@1"
+    ],
+    "aliases": [],
+    "review_state": "candidate"
+  },
+  {
+    "schema_version": "rf-2",
+    "kind": "typology",
+    "id": "ty-fisc-s-procedure",
+    "version": 1,
+    "origin": {
+      "kind": "model",
+      "actor": "Codex · cadrage fiscal 20261204"
+    },
+    "rights": {
+      "basis": "Mandat T1 du propriétaire pour le catalogue interne. Droits sur les dérivés pour entraînement à établir.",
+      "status": "restricted",
+      "allowed_uses": [
+        "engineering",
+        "review"
+      ]
+    },
+    "dimension": "topic",
+    "label": "Procédures fiscales",
+    "definition": "Échanges entre contribuable et administration dans la procédure de rectification.",
+    "scope": "Fiscalité française des entreprises · cadrage au 31 décembre 2024.",
+    "parents": [],
+    "related": [
+      "ty-droit-fiscal@1"
+    ],
+    "aliases": [],
+    "review_state": "candidate"
+  },
+  {
+    "schema_version": "rf-2",
+    "kind": "typology",
+    "id": "ty-fisc-p-procedure",
+    "version": 1,
+    "origin": {
+      "kind": "model",
+      "actor": "Codex · cadrage fiscal 20261204"
+    },
+    "rights": {
+      "basis": "Mandat T1 du propriétaire pour le catalogue interne. Droits sur les dérivés pour entraînement à établir.",
+      "status": "restricted",
+      "allowed_uses": [
+        "engineering",
+        "review"
+      ]
+    },
+    "dimension": "problem",
+    "label": "Situer la réponse à une rectification",
+    "definition": "Identifier l’acte, la notification et les informations nécessaires au calcul du délai.",
+    "scope": "Fiscalité française des entreprises · cadrage au 31 décembre 2024.",
+    "parents": [],
+    "related": [
+      "ty-droit-fiscal@1",
+      "ty-fisc-s-procedure@1"
+    ],
+    "aliases": [],
+    "review_state": "candidate"
+  },
+  {
+    "schema_version": "rf-2",
+    "kind": "typology",
+    "id": "ty-fisc-c-calcul",
+    "version": 1,
+    "origin": {
+      "kind": "model",
+      "actor": "Codex · cadrage fiscal 20261204"
+    },
+    "rights": {
+      "basis": "Mandat T1 du propriétaire pour le catalogue interne. Droits sur les dérivés pour entraînement à établir.",
+      "status": "restricted",
+      "allowed_uses": [
+        "engineering",
+        "review"
+      ]
+    },
+    "dimension": "category",
+    "label": "Calculer un montant fiscal",
+    "definition": "Calculer une assiette, une imputation ou un montant sous des hypothèses explicites.",
+    "scope": "Fiscalité française des entreprises · cadrage au 31 décembre 2024.",
+    "parents": [],
+    "related": [
+      "ty-droit-fiscal@1"
+    ],
+    "aliases": [],
+    "review_state": "candidate"
+  },
+  {
+    "schema_version": "rf-2",
+    "kind": "typology",
+    "id": "ty-fisc-c-date",
+    "version": 1,
+    "origin": {
+      "kind": "model",
+      "actor": "Codex · cadrage fiscal 20261204"
+    },
+    "rights": {
+      "basis": "Mandat T1 du propriétaire pour le catalogue interne. Droits sur les dérivés pour entraînement à établir.",
+      "status": "restricted",
+      "allowed_uses": [
+        "engineering",
+        "review"
+      ]
+    },
+    "dimension": "category",
+    "label": "Situer un fait ou un délai fiscal",
+    "definition": "Comparer les dates des faits, de la procédure et des éditions applicables.",
+    "scope": "Fiscalité française des entreprises · cadrage au 31 décembre 2024.",
+    "parents": [],
+    "related": [
+      "ty-droit-fiscal@1"
+    ],
+    "aliases": [],
+    "review_state": "candidate"
+  },
+  {
+    "schema_version": "rf-2",
+    "kind": "typology",
+    "id": "ty-fisc-c-rapprochement",
+    "version": 1,
+    "origin": {
+      "kind": "model",
+      "actor": "Codex · cadrage fiscal 20261204"
+    },
+    "rights": {
+      "basis": "Mandat T1 du propriétaire pour le catalogue interne. Droits sur les dérivés pour entraînement à établir.",
+      "status": "restricted",
+      "allowed_uses": [
+        "engineering",
+        "review"
+      ]
+    },
+    "dimension": "category",
+    "label": "Rapprocher pièces et écritures",
+    "definition": "Comparer une pièce, une écriture et les faits déclarés pour relever un écart.",
+    "scope": "Fiscalité française des entreprises · cadrage au 31 décembre 2024.",
+    "parents": [],
+    "related": [
+      "ty-droit-fiscal@1"
+    ],
+    "aliases": [],
+    "review_state": "candidate"
+  }
+]

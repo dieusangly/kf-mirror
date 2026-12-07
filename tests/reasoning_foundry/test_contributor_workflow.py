@@ -677,3 +677,29 @@ def test_rule_correction_holds_stale_descendants(workspace, fixture):
     )
     assert "current dependencies" in failure["error"]
     assert call()["base"] == base and call("records/" + base)["record"] == original
+
+
+def test_catalog_candidates_and_native_xml_admission(workspace):
+    from knowledge_foundry.applications.contributors.foundry_catalog import read_typology_candidates
+
+    call, server, _ = workspace
+    server.foundry.typology_candidates = read_typology_candidates()
+    summary = call(who="reviewer")
+    family = next(row for row in summary["typology_candidates"] if row["dimension"] == "family")
+    assert family["label"] == "Droit fiscal"
+    pin = record_key(family)
+    assert pin not in {r["pin"] for r in summary["records"]}
+    call(who="peer", status=403)
+    call("submit", deposit("problem", targets=[], typology=[pin]), status=400)
+    configuration(call, "production")
+    content = b"<ARTICLE><BODY>Fictional provision</BODY></ARTICLE>"
+    source = dict(mode="file", title="Fixture", issuer="Desk", version="one", language="en",
+                  filename="edition.xml", content=base64.b64encode(content).decode())
+    submission = deposit("new_source", source=source, targets=[], inputs=[])
+    bad_source = dict(source, content=base64.b64encode(b"<ARTICLE").decode())
+    call("submit", submission | {"source": bad_source}, status=400)
+    receipt = call("submit", submission)
+    result = qualify(call, receipt, authority="Fictional desk", jurisdiction="fictional")
+    assert call("records/" + result["inputs"][0])["record"]["media_type"] == "application/xml"
+    assert call("documents/" + str(receipt["id"])) == content
+    assert call()["base_sha256"] == summary["base_sha256"]

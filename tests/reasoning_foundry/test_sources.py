@@ -76,3 +76,32 @@ def test_duplicate_html_id_and_path_escape(tmp_path):
     source["path"] = "../outside.html"
     with pytest.raises(ValueError, match="relative"):
         resolve_passage(root, source, passage)
+
+
+def test_xml_text_unit_and_explicit_html_encoding(tmp_path):
+    source, passage, _ = json.loads((FIXTURE / "records.json").read_bytes())
+    for media, unit, raw in (
+        ("application/xml", {"xml_element": "BODY"}, "<ARTICLE><BODY>Le <b>régime</b>.</BODY></ARTICLE>"),
+        ("text/html", {"element_id": "p"}, '<p id="p">Le régime.</p>'),
+    ):
+        content = raw.encode()
+        (tmp_path / "edition").write_bytes(content)
+        source.update(media_type=media, path="edition", sha256=hashlib.sha256(content).hexdigest())
+        if media == "text/html":
+            source["html_encoding"] = "utf-8"
+        passage.update(locator={**unit, "start": 3, "end": 9}, excerpt="régime")
+        assert resolve_passage(tmp_path, source, passage) == "régime"
+
+
+@pytest.mark.parametrize("raw", [
+    b"<ARTICLE><BODY>x</BODY><BODY>x</BODY></ARTICLE>",
+    b'<!DOCTYPE ARTICLE [<!ENTITY note "x">]><ARTICLE><BODY>&note;</BODY></ARTICLE>',
+    b"<ARTICLE/>",
+])
+def test_xml_rejects_ambiguous_or_unsupported_text_units(tmp_path, raw):
+    source, passage, _ = json.loads((FIXTURE / "records.json").read_bytes())
+    (tmp_path / "article.xml").write_bytes(raw)
+    source.update(media_type="application/xml", path="article.xml", sha256=hashlib.sha256(raw).hexdigest())
+    passage.update(locator={"xml_element": "BODY", "start": 0, "end": 1}, excerpt="x")
+    with pytest.raises(ValueError):
+        resolve_passage(tmp_path, source, passage)

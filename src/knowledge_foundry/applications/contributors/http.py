@@ -229,7 +229,7 @@ class ContributorHandler(BaseHTTPRequestHandler):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument('--port', type=int, default=8503)
     parser.add_argument('--store', type=Path,
                         default=ROOT / 'artifacts' / 'contributions' / 'contributions.sqlite3')
@@ -237,7 +237,6 @@ def main():
     parser.add_argument('--create-user', metavar='EMAIL')
     parser.add_argument('--name', help='Nom affiché dans l’historique pour le compte créé.')
     parser.add_argument('--admin', action='store_true', help='Créer un compte administrateur.')
-    parser.add_argument('--foundry', action='store_true', help='Ouvrir l’inventaire documentaire interne.')
     parser.add_argument('--foundry-fixture', type=Path, metavar='REPLAY', help='Ouvrir le lot synthétique de replay.')
     parser.add_argument('--foundry-role', nargs=2, metavar=('EMAIL', 'ROLE'), help='Habiliter un compte de la copie locale.')
     args = parser.parse_args()
@@ -276,19 +275,15 @@ def main():
         server.catalog = catalog | {'review_sections': REVIEW_SECTIONS, 'review_outcomes': REVIEW_OUTCOMES}
         server.accounts = Accounts(args.store)
         server.contributions = Contributions(args.store)
-        server.foundry = None
-        if args.foundry or args.foundry_fixture:
+        if args.foundry_fixture:
             from .foundry import Foundry
-            from .foundry_catalog import read_catalog
-            if args.foundry_fixture:
-                fixture = args.foundry_fixture
-                rows = json.loads((fixture / 'records.json').read_bytes())
-                base = json.loads((fixture / 'base.json').read_bytes())
-                server.foundry = Foundry(args.store, rows, base, ROOT / 'examples/reasoning-foundry', fixture=True)
-            else:
-                rows, base, dispositions, observations = read_catalog()
-                server.foundry = Foundry(args.store, rows, base, ROOT, dispositions, observations)
-            server.catalog['foundry'] = True
+            rows = json.loads((args.foundry_fixture / 'records.json').read_bytes())
+            base = json.loads((args.foundry_fixture / 'base.json').read_bytes())
+            server.foundry = Foundry(args.store, rows, base, ROOT / 'examples/reasoning-foundry', fixture=True)
+        else:
+            from .published_catalog import installed_foundry
+            server.foundry = installed_foundry(ROOT, args.store, args.public_origin)
+        server.catalog['foundry'] = server.foundry is not None
         origin = args.public_origin or f'http://127.0.0.1:{server.server_port}'
         print(f'Corpus LCB-FT · {origin}', flush=True)
         try:

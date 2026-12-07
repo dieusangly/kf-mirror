@@ -93,3 +93,18 @@ def test_export_and_demonstration_review(fixture):
     export["eligible_types"] = ["sft"]
     with pytest.raises(ValueError, match="training"):
         validate_records([*rows, review, base, export])
+
+
+def test_scenario_difficulty_is_private_and_required_for_fiscal_family(fixture):
+    rows, _ = fixture.catalog()
+    scenario = next(r for r in rows if r["kind"] == "scenario")
+    legacy = solver_input(scenario)
+    scenario["typology"].append("ty-droit-fiscal@2")
+    with pytest.raises(ValidationError, match="difficulty_level"):
+        solver_input(scenario)
+    for level in ("facile", "moyen", "difficile"):
+        scenario["difficulty_level"] = level
+        assert solver_input(scenario) == legacy
+    scenario["difficulty_level"] = "expert"
+    with pytest.raises(ValidationError):
+        solver_input(scenario)

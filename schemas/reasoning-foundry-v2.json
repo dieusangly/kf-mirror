@@ -106,22 +106,26 @@
         "published_on": {"$ref": "#/$defs/date"},
         "effective_from": {"$ref": "#/$defs/date"},
         "effective_until": {"$ref": "#/$defs/date"},
-        "media_type": {"enum": ["text/html", "application/pdf"]},
+        "media_type": {"enum": ["text/html", "application/pdf", "application/xml"]},
+        "html_encoding": {"const": "utf-8"},
         "path": {"$ref": "#/$defs/text"},
         "sha256": {"$ref": "#/$defs/sha256"},
         "review_state": {"$ref": "#/$defs/review_state"},
         "captured_at": {"$ref": "#/$defs/timestamp"},
         "admission": {"enum": ["proposed", "admitted", "rejected", "withdrawn"]},
         "access": {"$ref": "#/$defs/text"}
-      }
+      },
+      "if": {"required": ["html_encoding"]},
+      "then": {"properties": {"media_type": {"const": "text/html"}}}
     },
     "locator": {
       "type": "object",
       "additionalProperties": false,
       "required": ["start", "end"],
-      "oneOf": [{"required": ["element_id"]}, {"required": ["page"]}],
+      "oneOf": [{"required": ["element_id"]}, {"required": ["page"]}, {"required": ["xml_element"]}],
       "properties": {
         "element_id": {"$ref": "#/$defs/text"},
+        "xml_element": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9._-]*$"},
         "page": {"type": "integer", "minimum": 1},
         "start": {"type": "integer", "minimum": 0},
         "end": {"type": "integer", "minimum": 1}
@@ -254,10 +258,13 @@
     },
     "scenario": {
       "required": ["input", "group", "complexity", "opportunities", "model", "typology"],
+      "if": {"properties": {"typology": {"contains": {"pattern": "^ty-droit-fiscal@[1-9][0-9]*$"}}}},
+      "then": {"required": ["difficulty_level"]},
       "properties": {
         "kind": {"const": "scenario"},
         "input": {"$ref": "#/$defs/solver_input"},
         "group": {"$ref": "#/$defs/id"},
+        "difficulty_level": {"enum": ["facile", "moyen", "difficile"]},
         "complexity": {"$ref": "#/$defs/text"},
         "opportunities": {"$ref": "#/$defs/evidence"},
         "model": {"$ref": "#/$defs/link"},

@@ -1,8 +1,8 @@
-"""Resolve original-byte PDF/HTML evidence with the rf-2 locator convention."""
+"""Resolve original-byte PDF, HTML and XML evidence with the rf-2 locator convention."""
 import hashlib
 from pathlib import Path
 
-from lxml import html
+from lxml import etree, html
 
 from knowledge_foundry.shared.paths import run_path
 from .contracts import record_key, validate_record
@@ -15,6 +15,18 @@ def _page_text(content, number):
         if number > len(pdf):
             raise ValueError("PDF page does not exist")
         return pdf[int(number) - 1].get_textpage().get_text_bounded(errors="strict")
+
+
+def xml_document(content):
+    parser = etree.XMLParser(load_dtd=False, resolve_entities=False, no_network=True)
+    try:
+        document = etree.fromstring(content, parser=parser)
+    except etree.XMLSyntaxError as exc:
+        raise ValueError("Invalid XML document") from exc
+    declarations = document.getroottree().docinfo.internalDTD
+    if (declarations is not None and declarations.entities()) or next(document.iter(etree.Entity), None) is not None:
+        raise ValueError("XML entity declarations and references are unsupported")
+    return document
 
 
 def original_bytes(root, source):
@@ -42,11 +54,17 @@ def resolve_passage(root, source, passage):
     if source["media_type"] == "application/pdf" and "page" in locator:
         text = _page_text(content, locator["page"])
     elif source["media_type"] == "text/html" and "element_id" in locator:
-        document = html.document_fromstring(content, parser=html.HTMLParser(no_network=True))
+        parser = html.HTMLParser(no_network=True, encoding=source.get("html_encoding"))
+        document = html.document_fromstring(content, parser=parser)
         elements = document.xpath("//*[@id=$id]", id=locator["element_id"])
         if len(elements) != 1:
             raise ValueError("HTML locator must select exactly one element")
         text = elements[0].text_content()
+    elif source["media_type"] == "application/xml" and "xml_element" in locator:
+        elements = list(xml_document(content).iter(locator["xml_element"]))
+        if len(elements) != 1:
+            raise ValueError("XML locator must select exactly one element")
+        text = "".join(elements[0].itertext())
     else:
         raise ValueError("locator does not match source media type")
 

@@ -2,13 +2,21 @@
 
 import json
 
-from knowledge_foundry.reasoning_foundry.contracts import dependencies, pin_records, record_key
+from knowledge_foundry.reasoning_foundry.contracts import dependencies, pin_records, record_key, validate_records
 from knowledge_foundry.reasoning_foundry.extensions import RIGHTS, envelope
 from knowledge_foundry.shared.hashing import file_hash
 from knowledge_foundry.shared.paths import REPOSITORY_ROOT
 
 CANDIDATE = "20261129-verification-001"
 DIGEST = "15c5c0b0996ce49591835c1d394395b7fd40d8700dbe681d9c84d29bed1ceca8"
+
+
+def read_typology_candidates(root=REPOSITORY_ROOT):
+    rows = json.loads((root / "config/reasoning-foundry-typology-candidates.json").read_bytes())
+    validate_records(rows)
+    if any(row["kind"] != "typology" or row["review_state"] != "candidate" for row in rows):
+        raise ValueError("Le registre de propositions requiert des typologies candidates.")
+    return rows
 
 
 def read_catalog(root=REPOSITORY_ROOT):

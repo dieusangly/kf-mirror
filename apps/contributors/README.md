@@ -1,7 +1,17 @@
 # Espace contributeurs
 
-Pour ouvrir les **21 scénarios de Reasoning Foundry** avec votre compte personnel,
-suivre le [guide de lancement local](#atelier-local-reasoning-foundry).
+Depuis la racine du dépôt, la commande de lancement local est :
+
+```sh
+.venv/bin/python apps/contributors/app.py
+```
+
+Ouvrir [Reasoning Foundry](http://127.0.0.1:8503/?page=foundry) avec un compte habilité.
+Dans **Explorer**, choisir **Scénario**, puis la famille **Droit fiscal**. Avec le lot T3
+installé, le catalogue local affiche les 21 scénarios historiques de Foundry et les 23
+scénarios fiscaux en consultation. Les neuf cas d’évaluation scellés et les références
+réservées aux relecteurs restent dans leurs espaces privés. Les rôles, comptes et dépôts
+sont ceux de la base Contributors déjà utilisée.
 
 ## Essai local
 
@@ -71,26 +81,29 @@ de passe dans le terminal. Si le compte existe déjà dans cette base, passer
 directement à la commande `--foundry-role` pour lui accorder l’accès interne.
 
 ```sh
-RF_STORE=artifacts/contributions/foundry-demo.sqlite3
+RF_STORE=artifacts/contributions/contributions.sqlite3
 RF_EMAIL='camille@example.org'
 .venv/bin/python apps/contributors/app.py --store "$RF_STORE" --create-user "$RF_EMAIL" --name "Camille Durand"
 .venv/bin/python apps/contributors/app.py --store "$RF_STORE" --foundry-role "$RF_EMAIL" internal
 ```
 
-### Lancer les 21 scénarios
+### Ouvrir les scénarios
 
-À chaque lancement, utiliser la même base pour retrouver son compte et ses dépôts.
-Depuis la racine du dépôt, exécuter cette commande puis laisser le terminal ouvert.
+Le lancement sans option utilise cette même base sur le port 8503. Si votre compte
+a été créé dans une autre base, passer son chemin avec `--store`. Les anciens chemins
+et ports personnalisés restent utilisables. Par exemple :
 
 ```sh
-.venv/bin/python apps/contributors/app.py --store artifacts/contributions/foundry-demo.sqlite3 --foundry --port 8505
+.venv/bin/python apps/contributors/app.py --store artifacts/contributions/foundry-demo.sqlite3 --port 8505
 ```
 
-Ouvrir [Reasoning Foundry sur le port 8505](http://127.0.0.1:8505/?page=foundry)
-et choisir **Se connecter**. Dans **Explorer**, garder **Scénario** et **Tous**
-pour afficher les 21 dossiers. La recherche porte sur le titre, le libellé complet
-du catalogue et l’identifiant versionné. À l’adresse racine, **Scénarios
-historiques** donne toujours accès aux 121 dossiers du pilote précédent.
+Le catalogue Foundry s’active dès que son inventaire documentaire local est installé.
+Sans le lot fiscal, les scénarios historiques restent accessibles. La vue fiscale lit
+uniquement les versions admises du catalogue de consultation T3 ; les formulaires de
+contribution utilisent la base de travail courante. Sur un serveur avec `--public-origin`,
+seule une base déjà configurée pour Foundry ouvre l’inventaire historique. Le lot fiscal
+reste réservé au lancement local. L’onglet **Scénarios historiques** conserve les
+121 dossiers du pilote précédent.
 
 ### Lire et comparer un cas
 
@@ -123,7 +136,7 @@ L’identifiant versionné, par exemple `r-…@2`, reste visible et recherchable
 | Connaissance | Règles, définitions, conditions, contraintes et exceptions reliées aux passages qui les étayent. |
 | Jugement | Résultat et motif d’un contrôle sur une étape ou la réponse finale. |
 | Modèle | Ensemble versionné de règles, de vocabulaire et de sources dans un périmètre. Ce n’est pas le modèle d’IA du solveur. |
-| Opportunité | Question type, raisonnement attendu et vérification envisagée. Plusieurs scénarios peuvent en dériver. |
+| Tâche | Consigne réutilisable, raisonnement attendu et vérification envisagée. Plusieurs scénarios peuvent en dériver. |
 | Passage | Extrait exact, emplacement et édition source. |
 | Référence | Décisions de référence, constats, faits manquants, autres options et passages. |
 | Revue | Avis motivé sur une version précise, distinct du contenu examiné. |
@@ -156,12 +169,11 @@ doit préparer la liste motivée des bénéficiaires effectifs à l’ouverture 
 |---|---|---|
 | Sujet | De quoi parle le dossier ? | Capital, votes et gouvernance. |
 | Problème professionnel | Que doit décider la banque ? | Identifier les personnes sur plusieurs fondements, donc qui retenir et à quel titre. |
-| Opportunité | Quel raisonnement veut-on tester ? C’est une fiche de conception, pas une étiquette. | `opp-droits@2` teste si le solveur examine séparément le capital, les droits de vote et les pouvoirs de contrôle quand ils ne coïncident pas. |
+| Tâche | Quel raisonnement le scénario demande-t-il ? | `opp-droits@2` teste si le solveur examine séparément le capital, les droits de vote et les pouvoirs de contrôle quand ils ne coïncident pas. |
 | Catégories de raisonnement | Quelles opérations le solveur doit-il effectuer ? Un dossier peut en combiner plusieurs. | Calculer les parts et les voix, documenter ce que prouvent les statuts, et qualifier chaque personne au regard des critères du dossier. |
 
 Dans la variante `d-3ed091dcd21b@1`, les actions de Cléo donnent trois voix
-chacune au lieu d’une, sans changer sa part du capital. La question et
-l’opportunité restent les mêmes, mais le solveur doit refaire le calcul et
+chacune au lieu d’une, sans changer sa part du capital. La tâche reste la même. Le solveur doit refaire le calcul et
 revoir son appréciation. [Lignées B3](../../artifacts/reasoning-foundry/20261129-dossiers-001/lignees.json)
 
 Dans ce lot, chaque paire sujet–problème correspond aux mêmes scénarios.
@@ -225,7 +237,7 @@ mode et les habilitations. **Historique** reste le journal daté.
 
 ### Atelier d’administration sur une copie temporaire
 
-L’option `--foundry` ouvre le lot documentaire vérifié. Utiliser une copie SQLite
+Pour ouvrir le lot documentaire vérifié, utiliser une copie SQLite
 privée et conserver à côté du dépôt les manifestes, les éditions originales et
 les reçus de calcul. Depuis la racine du dépôt, préparer une copie cohérente
 avec l’API de sauvegarde de SQLite.
@@ -242,7 +254,7 @@ with closing(sqlite3.connect("file:artifacts/contributions/contributions.sqlite3
         source.backup(target)
 PY
 .venv/bin/python apps/contributors/app.py --store "$RF_WORK/atelier.sqlite" --create-user responsable@example.invalid --name Responsable --admin
-.venv/bin/python apps/contributors/app.py --store "$RF_WORK/atelier.sqlite" --foundry
+.venv/bin/python apps/contributors/app.py --store "$RF_WORK/atelier.sqlite"
 ```
 
 Les administrateurs disposent de la consultation interne, de l’admission, de

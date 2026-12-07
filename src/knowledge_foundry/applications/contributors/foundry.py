@@ -17,7 +17,7 @@ from knowledge_foundry.reasoning_foundry.contracts import (
     validate_record,
 )
 from knowledge_foundry.reasoning_foundry.extensions import ORDER, REQUIRED, RIGHTS, REVIEW, VERIFY, envelope
-from knowledge_foundry.reasoning_foundry.sources import original_bytes
+from knowledge_foundry.reasoning_foundry.sources import original_bytes, xml_document
 from knowledge_foundry.shared.hashing import stable_hash
 from knowledge_foundry.storage.foundry import FoundryStore
 from .submissions import choice, source_fields, text_field
@@ -29,6 +29,30 @@ def now():
 
 def identity(kind):
     return f"{kind}-{uuid4().hex}"
+
+
+def catalog_entry(pin, row, *, prefix=""):
+    label = next(
+        (
+            row[field]
+            for field in ("label", "question", "statement", "edition", "meaning", "excerpt")
+            if row.get(field)
+        ),
+        row.get("input", {}).get("task", pin),
+    )
+    entry = {
+        "pin": prefix + pin,
+        "kind": row["kind"],
+        "label": label,
+        "dimension": row.get("dimension"),
+        "typology": row.get("typology", []),
+    }
+    if prefix:
+        entry["typology"] = [prefix + key for key in entry["typology"]]
+        entry["catalog_prefix"] = prefix
+    if "difficulty_level" in row:
+        entry["difficulty_level"] = row["difficulty_level"]
+    return entry
 
 
 def current_receipt(db, key):
@@ -68,7 +92,7 @@ def clearance(meta):
 
 
 def attachment(fields):
-    meta, content = source_fields(fields)
+    meta, content = source_fields(fields, file_suffixes={".pdf", ".htm", ".html", ".xml"})
     if content is not None:
         suffix = Path(meta["filename"]).suffix.lower()
         if suffix == ".pdf" and content.startswith(b"%PDF-") and b"%%EOF" in content[-1024:]:
@@ -83,8 +107,11 @@ def attachment(fields):
             if doc.xpath("//script|//iframe|//object|//embed|//form"):
                 raise ValueError("Fournir une édition HTML statique ou sa référence.")
             meta["media_type"] = "text/html"
+        elif suffix == ".xml":
+            xml_document(content)
+            meta["media_type"] = "application/xml"
         else:
-            raise ValueError("Une édition PDF ou HTML lisible est requise.")
+            raise ValueError("Une édition PDF, HTML ou XML lisible est requise.")
         meta["sha256"] = sha256(content).hexdigest()
     return meta, content
 
@@ -156,11 +183,13 @@ def submit(db, session, user, data):
 
 
 class Foundry:
-    def __init__(self, path, rows, base, originals, dispositions=(), observations=None, *, fixture=False):
+    def __init__(self, path, rows, base, originals, dispositions=(), observations=None, *, fixture=False,
+                 typology_candidates=()):
         self.store = FoundryStore(path, rows, base, originals)
         self.dispositions = {d["scenario"]: d for d in dispositions}
         self.observations = observations or {}
         self.fixture = fixture
+        self.typology_candidates = typology_candidates
         self.reserved = {
             k
             for d in dispositions
@@ -218,26 +247,8 @@ class Foundry:
                 if operational
                 else []
             )
-            catalog = []
-            for k in base["records"]:
-                row = s._rows[k]
-                label = next(
-                    (
-                        row[f]
-                        for f in ("label", "question", "statement", "edition", "meaning", "excerpt")
-                        if row.get(f)
-                    ),
-                    row.get("input", {}).get("task", k),
-                )
-                catalog.append(
-                    {
-                        "pin": k,
-                        "kind": row["kind"],
-                        "label": label,
-                        "dimension": row.get("dimension"),
-                        "typology": row.get("typology", []),
-                    }
-                )
+            catalog = [catalog_entry(pin, s._rows[pin]) for pin in base["records"]]
+            released_ids = {s._rows[pin]["id"] for pin in base["records"]}
             return dict(
                 mode=s.mode,
                 base=s._base,
@@ -248,6 +259,7 @@ class Foundry:
                 routes=REQUIRED,
                 operations=ORDER,
                 records=catalog,
+                typology_candidates=[r for r in self.typology_candidates if r["id"] not in released_ids],
                 receipts=events,
                 dispositions=list(self.dispositions.values()),
                 queue=queue,
@@ -671,6 +683,8 @@ class Foundry:
             admission="admitted",
             access="Examen interne autorisé",
         )
+        if capture["media_type"] == "text/html":
+            edition["html_encoding"] = "utf-8"
         if meta["category"] == "revised_source":
             if len(meta["targets"]) != 1:
                 raise ValueError("Préciser une seule édition remplacée.")
