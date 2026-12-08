@@ -1,5 +1,6 @@
 """Browse an independently released catalog alongside the writable Contributors workspace."""
 from contextlib import closing
+from hashlib import sha256
 import json
 import sqlite3
 
@@ -41,21 +42,65 @@ def fiscal_browse_records(runs, candidates):
     return index
 
 
+T4_RUN = "20261208-t4-001"
+T4_MANIFEST_SHA256 = "f9292205c608e9b2db11b694ac32dec25a7c0d0b45dd17575c2c4b5af8dcad05"
+
+
+def fiscal_review_records(runs, published):
+    folder = runs / "tax-law" / T4_RUN
+    if not published or not folder.exists():
+        return {}, {}
+    manifest_bytes = (folder / "manifest.json").read_bytes()
+    if sha256(manifest_bytes).hexdigest() != T4_MANIFEST_SHA256:
+        raise ValueError("Empreinte incorrecte du manifeste de revue fiscale.")
+    manifest = json.loads(manifest_bytes)
+
+    def read(name):
+        data = (folder / name).read_bytes()
+        if sha256(data).hexdigest() != manifest["files"][name]:
+            raise ValueError(f"Empreinte incorrecte du lot de revue fiscale · {name}")
+        return json.loads(data)
+
+    pairs = manifest["pairs"]
+    traces = read("trajectories.json")
+    judgments = read("judgments.json")
+    capability = read("capability.json")
+    if any(s not in published or published[s]["kind"] != "scenario" for s in pairs):
+        raise ValueError("Scénario de revue absent du catalogue fiscal.")
+    return {**traces, **judgments, record_key(capability): capability}, pairs
+
+
 class PublishedCatalogFoundry(Foundry):
     """Expose the fiscal release for reading under the existing internal grant."""
 
-    def __init__(self, *args, published, **kwargs):
+    def __init__(self, *args, published, reviewed, pairs, **kwargs):
         super().__init__(*args, **kwargs)
         self.published = published
+        self.reviewed = reviewed
+        self.pairs = pairs
+        self.arms = {pin: arm for pair in pairs.values() for arm, pin in pair.items()}
+        self.findings = {row["trajectory"]: row for row in reviewed.values() if row["kind"] == "judgment"}
 
     def summary(self, user):
         summary = super().summary(user)
         summary["typology_candidates"] = [
             row for row in summary["typology_candidates"] if record_key(row) not in self.published
         ]
-        summary["records"].extend(
-            catalog_entry(pin, row, prefix=FISCAL_PREFIX) for pin, row in self.published.items()
-        )
+        reviewer = bool({"expert", "independent_reviewer"}.intersection(summary["roles"]))
+        for pin, row in self.published.items():
+            entry = catalog_entry(pin, row, prefix=FISCAL_PREFIX)
+            if reviewer and pin in self.pairs:
+                entry["trajectory_count"] = len(self.pairs[pin])
+            summary["records"].append(entry)
+        if reviewer:
+            for pin, row in self.reviewed.items():
+                entry = catalog_entry(pin, row, prefix=FISCAL_PREFIX)
+                trace = self.reviewed.get(row.get("trajectory"), row)
+                if scenario := trace.get("scenario"):
+                    entry["scenario"] = FISCAL_PREFIX + scenario
+                    entry["typology"] = [FISCAL_PREFIX + k for k in self.published[scenario]["typology"]]
+                    entry["arm"] = self.arms[record_key(trace)]
+                summary["records"].append(entry)
         return summary
 
     def record(self, user, key):
@@ -63,11 +108,24 @@ class PublishedCatalogFoundry(Foundry):
             return super().record(user, key)
         if not self.store.permitted(user):
             raise PermissionError("Habilitation documentaire requise.")
-        row = self.published[key.removeprefix(FISCAL_PREFIX)]
+        pin = key.removeprefix(FISCAL_PREFIX)
+        reviewer = False
+        is_scenario = self.published.get(pin, {}).get("kind") == "scenario"
+        if self.reviewed and (pin in self.reviewed or is_scenario):
+            with closing(sqlite3.connect(self.store.path)) as db:
+                reviewer = db.execute(
+                    "SELECT 1 FROM rf_grants WHERE user_id=? AND role IN ('expert', 'independent_reviewer')", (user["id"],)
+                ).fetchone() is not None
+        visible = self.published | self.reviewed if reviewer else self.published
+        row = visible[pin]
+        traces = [k for k in self.pairs.get(pin, {}).values() if k in visible]
         return {
-            "record": row, "links": sorted({FISCAL_PREFIX + pin for pin, _ in dependencies(row)
-                                           if pin in self.published}),
-            "decisions": [], "trajectory": None, "findings": [], "observations": [],
+            "record": row, "links": sorted({FISCAL_PREFIX + dep for dep, _ in dependencies(row)
+                                           if dep in visible}),
+            "reasoning_trajectories": traces,
+            "reviewer_access_required": bool(self.reviewed and is_scenario and not reviewer),
+            "decisions": [], "trajectory": row if row["kind"] == "trajectory" else None,
+            "findings": [self.findings[pin]] if pin in self.findings else [], "observations": [],
             "observations_recorded": False, "disposition": None,
         }
 
@@ -84,5 +142,6 @@ def installed_foundry(root, store, public_origin):
     rows, base, dispositions, observations = read_catalog(root)
     candidates = read_typology_candidates(root)
     published = {} if public_origin else fiscal_browse_records(runs, candidates)
+    reviewed, pairs = fiscal_review_records(runs, published)
     return PublishedCatalogFoundry(store, rows, base, root, dispositions, observations,
-                                   typology_candidates=candidates, published=published)
+                                   typology_candidates=candidates, published=published, reviewed=reviewed, pairs=pairs)

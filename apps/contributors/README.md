@@ -13,6 +13,12 @@ scénarios fiscaux en consultation. Les neuf cas d’évaluation scellés et les
 réservées aux relecteurs restent dans leurs espaces privés. Les rôles, comptes et dépôts
 sont ceux de la base Contributors déjà utilisée.
 
+Avec le lot T4 installé et le rôle `expert` ou `independent_reviewer`, 14 des 23 fiches fiscales portent
+la mention **2 trajectoires**. Ouvrir une de ces fiches, par exemple `df-01a@1`, puis
+**Trajectoires de raisonnement** → **E3** ou **E4**. Pour parcourir les 28 réponses,
+choisir le type **Trajectoire** et la famille **Droit fiscal**. Chaque réponse donne accès
+aux étapes et au jugement documentaire. L’expert accède à ces fiches avec son compte Contributors habituel.
+
 ## Essai local
 
 Depuis la racine du dépôt, dans l’environnement Python du projet, créer un
@@ -98,9 +104,8 @@ et ports personnalisés restent utilisables. Par exemple :
 ```
 
 Le catalogue Foundry s’active dès que son inventaire documentaire local est installé.
-Sans le lot fiscal, les scénarios historiques restent accessibles. La vue fiscale lit
-uniquement les versions admises du catalogue de consultation T3 ; les formulaires de
-contribution utilisent la base de travail courante. Sur un serveur avec `--public-origin`,
+Sans le lot fiscal, les scénarios historiques restent accessibles. La vue fiscale lit le catalogue T3 et, pour les relecteurs habilités, les trajectoires T4.
+Les formulaires de contribution utilisent la base de travail courante. Sur un serveur avec `--public-origin`,
 seule une base déjà configurée pour Foundry ouvre l’inventaire historique. Le lot fiscal
 reste réservé au lancement local. L’onglet **Scénarios historiques** conserve les
 121 dossiers du pilote précédent.

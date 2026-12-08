@@ -1,5 +1,6 @@
 """Regression coverage for composing the local browse inventory with an existing workspace."""
 from contextlib import closing
+from hashlib import sha256
 import json
 from pathlib import Path
 import sqlite3
@@ -12,6 +13,7 @@ from knowledge_foundry.reasoning_foundry.contracts import pin_records, record_ke
 from knowledge_foundry.shared.hashing import stable_hash
 from knowledge_foundry.storage.accounts import Accounts
 from knowledge_foundry.storage.contributions import Contributions
+from knowledge_foundry.storage.foundry import grant_role
 
 
 def test_only_pinned_browse_rows_are_loaded(tmp_path, monkeypatch, fixture):
@@ -69,20 +71,55 @@ def test_local_catalog_keeps_existing_store_and_permissions(tmp_path, monkeypatc
     monkeypatch.setattr(catalog, "read_catalog", lambda root: (rows, base, [], {}))
     monkeypatch.setattr(catalog, "read_typology_candidates", lambda root: [])
     monkeypatch.setattr(catalog, "fiscal_browse_records", lambda root, seeds: {record_key(scenario): scenario})
+    trace = next(r for r in rows if r["kind"] == "trajectory" and r["scenario"] == record_key(scenario))
+    judgment = next(r for r in rows if r["kind"] == "judgment" and r["trajectory"] == record_key(trace))
+    capability = next(r for r in rows if record_key(r) == judgment["capability"])
+    folder = runs / "tax-law" / catalog.T4_RUN
+    folder.mkdir(parents=True)
+    traces_file = folder / "trajectories.json"
+    files = {"trajectories.json": {record_key(trace): trace},
+             "judgments.json": {record_key(judgment): judgment}, "capability.json": capability}
+    for name, value in files.items():
+        (folder / name).write_text(json.dumps(value))
+    manifest = {"pairs": {record_key(scenario): {"E3": record_key(trace)}},
+                "files": {name: sha256((folder / name).read_bytes()).hexdigest() for name in files}}
+    raw = json.dumps(manifest).encode()
+    (folder / "manifest.json").write_bytes(raw)
+    monkeypatch.setattr(catalog, "T4_MANIFEST_SHA256", sha256(raw).hexdigest())
     active = catalog.installed_foundry(root, store, None)
     try:
         combined = active.summary(admin)
         assert combined["base_sha256"] == digest
         key = catalog.FISCAL_PREFIX + record_key(scenario)
         assert {key, record_key(scenario)} <= {r["pin"] for r in combined["records"]}
-        assert active.record(admin, key)["record"] == scenario
+        admin_scenario = active.record(admin, key)
+        assert admin_scenario["record"] == scenario
+        assert not admin_scenario["reasoning_trajectories"]
+        assert admin_scenario["reviewer_access_required"]
         with pytest.raises(KeyError):
             active.record(admin, catalog.FISCAL_PREFIX + record_key(reference))
+        trace_key = catalog.FISCAL_PREFIX + record_key(trace)
+        assert trace_key not in {r["pin"] for r in combined["records"]}
+        with pytest.raises(KeyError):
+            active.record(admin, trace_key)
+        grant_role(store, "admin@example.invalid", "independent_reviewer")
+        entries = {r["pin"]: r for r in active.summary(admin)["records"]}
+        assert entries[key]["trajectory_count"] == 1
+        assert entries[trace_key]["arm"] == "E3" and entries[trace_key]["typology"] == entries[key]["typology"]
+        reviewer_scenario = active.record(admin, key)
+        assert reviewer_scenario["reasoning_trajectories"] == [record_key(trace)]
+        assert not reviewer_scenario["reviewer_access_required"]
+        assert active.record(admin, trace_key)["findings"] == [judgment]
         unauthorized = {"id": 2, "admin": False}
         with pytest.raises(PermissionError):
             active.summary(unauthorized)
         with pytest.raises(PermissionError):
             active.record(unauthorized, key)
+        grant_role(store, "other@example.invalid", "internal")
+        grant_role(store, "other@example.invalid", "expert")
+        assert trace_key in {r["pin"] for r in active.summary(unauthorized)["records"]}
+        assert active.record(unauthorized, key)["reasoning_trajectories"] == [record_key(trace)]
+        assert active.record(unauthorized, trace_key)["trajectory"] == trace
     finally:
         active.store.close()
     shared = catalog.installed_foundry(root, store, "https://shared.example")
@@ -90,3 +127,6 @@ def test_local_catalog_keeps_existing_store_and_permissions(tmp_path, monkeypatc
         assert all(not r.get("catalog_prefix") for r in shared.summary(admin)["records"])
     finally:
         shared.store.close()
+    traces_file.write_text("{}")
+    with pytest.raises(ValueError, match="Empreinte"):
+        catalog.fiscal_review_records(runs, {record_key(scenario): scenario})
