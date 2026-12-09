@@ -132,7 +132,7 @@ At acquisition, verify exact editions, authority, publication/effective dates, a
 
 ### 3.4 Contributors UI (required)
 
-Reuse the existing authenticated Contributors app, its catalog, admission, review and release contracts. Do not create a separate tax application. T1 registers the Droit fiscal family in the authorized catalog and verifies that it can be selected/displayed; T2–T4 progressively integrate the actual versioned knowledge model, tasks, scenarios, references, trajectories and judgments via the existing controlled intake and release workflow. T5 displays training eligibility and release decisions; no training approval is implied by UI visibility.
+Use the authenticated [Reasoning Foundry workspace](../apps/reasoning_foundry/README.md) and reuse its Contributors catalog, admission, review and release contracts. Do not create a separate tax application. T1 registers the Droit fiscal family in the authorized catalog and verifies that it can be selected/displayed; T2–T4 progressively integrate the actual versioned knowledge model, tasks, scenarios, references, trajectories and judgments via the existing controlled intake and release workflow. T5 displays training eligibility and release decisions; no training approval is implied by UI visibility.
 
 Required behaviors:
 - Browse and filter by Famille, Sujet, Catégorie, Problème and Niveau, including scenarios associated with multiple families; preserve legacy KYC/BE/liaison behavior and show Non renseigné for legacy difficulty.

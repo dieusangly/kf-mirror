@@ -71,7 +71,7 @@ def fiscal_review_records(runs, published):
 
 
 class PublishedCatalogFoundry(Foundry):
-    """Expose the fiscal release for reading under the existing internal grant."""
+    """Expose the fiscal release and bind demo feedback to immutable published versions."""
 
     def __init__(self, *args, published, reviewed, pairs, **kwargs):
         super().__init__(*args, **kwargs)
@@ -81,14 +81,44 @@ class PublishedCatalogFoundry(Foundry):
         self.arms = {pin: arm for pair in pairs.values() for arm, pin in pair.items()}
         self.findings = {row["trajectory"]: row for row in reviewed.values() if row["kind"] == "judgment"}
 
+    @staticmethod
+    def is_fiscal_reviewer(db, user):
+        return db.execute(
+            "SELECT 1 FROM rf_grants WHERE user_id=? AND role IN ('expert', 'independent_reviewer')", (user["id"],)
+        ).fetchone() is not None
+
+    def published_link(self, db, user, key, field, category):
+        if not key.startswith(FISCAL_PREFIX):
+            return None
+        pin = key.removeprefix(FISCAL_PREFIX)
+        if field == "typology":
+            row = self.published.get(pin)
+            if row is None or row["kind"] != "typology":
+                return None
+        elif field == "targets" and category in (
+            "positive_review", "negative_review", "scenario_correction", "trajectory_correction"
+        ):
+            if not self.is_fiscal_reviewer(db, user):
+                raise PermissionError("Avis fiscal réservé aux experts et relecteurs habilités.")
+            row = self.published.get(pin) or self.reviewed.get(pin)
+            if row is None or row["kind"] not in ("scenario", "trajectory"):
+                return None
+        else:
+            return None
+        return row["kind"], {"lot": T4_RUN if pin in self.reviewed else FISCAL_RUN, "sha256": stable_hash(row)}
+
     def summary(self, user):
         summary = super().summary(user)
         summary["typology_candidates"] = [
             row for row in summary["typology_candidates"] if record_key(row) not in self.published
         ]
-        reviewer = bool({"expert", "independent_reviewer"}.intersection(summary["roles"]))
+        with closing(sqlite3.connect(self.store.path)) as db:
+            reviewer = self.is_fiscal_reviewer(db, user)
+        summary["fiscal_feedback"] = reviewer
         for pin, row in self.published.items():
             entry = catalog_entry(pin, row, prefix=FISCAL_PREFIX)
+            if row["kind"] == "scenario":
+                entry["has_pair"] = pin in self.pairs
             if reviewer and pin in self.pairs:
                 entry["trajectory_count"] = len(self.pairs[pin])
             summary["records"].append(entry)
@@ -113,9 +143,7 @@ class PublishedCatalogFoundry(Foundry):
         is_scenario = self.published.get(pin, {}).get("kind") == "scenario"
         if self.reviewed and (pin in self.reviewed or is_scenario):
             with closing(sqlite3.connect(self.store.path)) as db:
-                reviewer = db.execute(
-                    "SELECT 1 FROM rf_grants WHERE user_id=? AND role IN ('expert', 'independent_reviewer')", (user["id"],)
-                ).fetchone() is not None
+                reviewer = self.is_fiscal_reviewer(db, user)
         visible = self.published | self.reviewed if reviewer else self.published
         row = visible[pin]
         traces = [k for k in self.pairs.get(pin, {}).values() if k in visible]

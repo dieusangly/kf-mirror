@@ -1,4 +1,4 @@
-"""Run the local corpus contributor workspace."""
+"""Serve either of the local contributor apps."""
 
 import argparse
 from getpass import getpass
@@ -20,11 +20,20 @@ from .submissions import (FILE_SUFFIXES, MAX_FILE_BYTES, choice, source_fields, 
                           REVIEW_SECTIONS, record_contribution)
 
 APP_DIR = ROOT / 'apps/contributors'
+FOUNDRY_DIR = ROOT / 'apps/reasoning_foundry'
+SHARED_ASSETS = {
+    '/styles.css': (APP_DIR / 'styles.css', 'text/css; charset=utf-8'),
+    '/common.js': (APP_DIR / 'common.js', 'text/javascript; charset=utf-8'),
+}
 ASSETS = {
-    '/': ('index.html', 'text/html; charset=utf-8'),
-    '/styles.css': ('styles.css', 'text/css; charset=utf-8'),
-    '/foundry.js': ('foundry.js', 'text/javascript; charset=utf-8'),
-    '/app.js': ('app.js', 'text/javascript; charset=utf-8'),
+    'corpus': SHARED_ASSETS | {
+        '/': (APP_DIR / 'index.html', 'text/html; charset=utf-8'),
+        '/app.js': (APP_DIR / 'app.js', 'text/javascript; charset=utf-8'),
+    },
+    'foundry': SHARED_ASSETS | {
+        '/': (FOUNDRY_DIR / 'index.html', 'text/html; charset=utf-8'),
+        '/foundry.js': (FOUNDRY_DIR / 'foundry.js', 'text/javascript; charset=utf-8'),
+    },
 }
 
 
@@ -42,6 +51,11 @@ def public_origin(value):
 
 
 class ContributorHandler(BaseHTTPRequestHandler):
+    @property
+    def surface(self):
+        # Older documentary replay tools mount a Foundry directly on this handler.
+        return getattr(self.server, 'surface', 'foundry' if getattr(self.server, 'foundry', None) else 'corpus')
+
     def send_bytes(self, data, mime, status=HTTPStatus.OK, headers=()):
         self.send_response(status)
         self.send_header('Content-Type', mime)
@@ -89,15 +103,15 @@ class ContributorHandler(BaseHTTPRequestHandler):
         return None
 
     def require_login(self):
-        self.send_json({'error': 'Connectez-vous pour accéder au corpus.'}, HTTPStatus.UNAUTHORIZED)
+        self.send_json({'error': 'Connectez-vous pour accéder à cet espace.'}, HTTPStatus.UNAUTHORIZED)
 
     def do_GET(self):
         if not self.allowed_request():
             return
         route = urlsplit(self.path).path
-        if route in ASSETS:
-            filename, mime = ASSETS[route]
-            self.send_bytes((APP_DIR / filename).read_bytes(), mime)
+        if asset := ASSETS[self.surface].get(route):
+            filename, mime = asset
+            self.send_bytes(filename.read_bytes(), mime)
             return
         if route == '/favicon.ico':
             self.send_bytes(b'', 'image/x-icon', HTTPStatus.NO_CONTENT)
@@ -107,7 +121,7 @@ class ContributorHandler(BaseHTTPRequestHandler):
             self.send_json({'user': user})
         elif user is None:
             self.require_login()
-        elif route.startswith('/api/foundry'):
+        elif self.surface == 'foundry':
             foundry = getattr(self.server, 'foundry', None)
             if foundry is None:
                 self.send_json({'error': 'Inventaire indisponible.'}, HTTPStatus.NOT_FOUND)
@@ -115,6 +129,11 @@ class ContributorHandler(BaseHTTPRequestHandler):
             try:
                 if route == '/api/foundry':
                     result = foundry.summary(user)
+                    if getattr(self.server, 'demonstration', False):
+                        result.update(demonstration_only=True, mode='demonstration', queue=[], events=[], releases=[])
+                        result['receipts'] = [
+                            row for row in result['receipts'] if row['metadata']['original_mode'] == 'demonstration'
+                        ]
                 elif re.fullmatch(r'/api/foundry/documents/[0-9]{1,18}', route):
                     name, content = foundry.document(user, int(route.split('/')[-1]))
                     self.send_bytes(content, 'application/octet-stream', headers=(
@@ -132,10 +151,7 @@ class ContributorHandler(BaseHTTPRequestHandler):
             else:
                 self.send_json(result)
         elif route == '/api/catalog':
-            catalog = self.server.catalog
-            if foundry := getattr(self.server, 'foundry', None):
-                catalog = catalog | {'foundry': foundry.store.permitted(user)}
-            self.send_json(catalog)
+            self.send_json(self.server.catalog)
         elif route == '/api/contributions':
             self.send_json(self.server.contributions.list(user))
         elif route == '/api/history':
@@ -155,11 +171,12 @@ class ContributorHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.allowed_request():
             return
-        kind = {'/api/sources': 'source', '/api/reviews': 'review', '/api/typologies': 'typology',
-                '/api/contributions/state': 'transition', '/api/login': 'login',
-                '/api/logout': 'logout'}.get(urlsplit(self.path).path)
         route = urlsplit(self.path).path
-        if route.startswith('/api/foundry/') and getattr(self.server, 'foundry', None):
+        kind = {'/api/login': 'login', '/api/logout': 'logout'}.get(route)
+        if self.surface == 'corpus' and kind is None:
+            kind = {'/api/sources': 'source', '/api/reviews': 'review', '/api/typologies': 'typology',
+                    '/api/contributions/state': 'transition'}.get(route)
+        if self.surface == 'foundry' and route.startswith('/api/foundry/') and getattr(self.server, 'foundry', None):
             kind = 'foundry'
         if kind is None:
             self.send_json({'error': 'Page introuvable.'}, HTTPStatus.NOT_FOUND)
@@ -195,7 +212,11 @@ class ContributorHandler(BaseHTTPRequestHandler):
                 self.send_json({'user': None}, headers=(self.session_cookie('', 0),))
                 return
             if kind == 'foundry':
-                record = self.server.foundry.change(user, route.removeprefix('/api/foundry/'), data)
+                action = route.removeprefix('/api/foundry/')
+                if getattr(self.server, 'demonstration', False):
+                    record = self.server.foundry.change(user, action, data, demonstration=True)
+                else:
+                    record = self.server.foundry.change(user, action, data)
             else:
                 record = self.record_contribution(user, kind, data)
         except LoginLimited as error:
@@ -228,19 +249,24 @@ class ContributorHandler(BaseHTTPRequestHandler):
         return record_contribution(self.server.contributions, self.server.cases, user, kind, data)
 
 
-def main():
+def main(surface='corpus'):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument('--port', type=int, default=8503)
+    is_foundry = surface == 'foundry'
+    parser.add_argument('--port', type=int, default=8505 if is_foundry else 8503)
     parser.add_argument('--store', type=Path,
                         default=ROOT / 'artifacts' / 'contributions' / 'contributions.sqlite3')
     parser.add_argument('--public-origin', type=public_origin)
     parser.add_argument('--create-user', metavar='EMAIL')
     parser.add_argument('--name', help='Nom affiché dans l’historique pour le compte créé.')
     parser.add_argument('--admin', action='store_true', help='Créer un compte administrateur.')
-    parser.add_argument('--foundry-fixture', type=Path, metavar='REPLAY', help='Ouvrir le lot synthétique de replay.')
-    parser.add_argument('--foundry-role', nargs=2, metavar=('EMAIL', 'ROLE'), help='Habiliter un compte de la copie locale.')
+    if is_foundry:
+        parser.add_argument('--foundry-fixture', type=Path, metavar='REPLAY', help='Ouvrir le lot synthétique de replay.')
+        parser.add_argument('--foundry-role', nargs=2, metavar=('EMAIL', 'ROLE'), help='Habiliter un compte de la copie locale.')
+        parser.add_argument('--atelier', action='store_true', help='Ouvrir le circuit manuel sur une copie locale.')
     args = parser.parse_args()
-    if args.foundry_role:
+    if is_foundry and args.atelier and args.public_origin:
+        parser.error('L’atelier manuel utilise une copie locale.')
+    if is_foundry and args.foundry_role:
         email, role = args.foundry_role
         from knowledge_foundry.storage.foundry import grant_role
         try:
@@ -264,18 +290,22 @@ def main():
             parser.exit(1, f'{error}\n')
         print('Compte créé.')
         return
-    try:
-        cases, catalog = load_catalog()
-    except (OSError, ValueError, KeyError) as error:
-        parser.exit(1, f'Impossible de charger les jeux de données acceptés · {error}\n')
     with ThreadingHTTPServer(('127.0.0.1', args.port), ContributorHandler) as server:
+        server.surface = surface
         server.public_origin = args.public_origin
-        server.session_cookie_name = '__Host-corpus_session' if args.public_origin else 'corpus_session'
-        server.cases = cases
-        server.catalog = catalog | {'review_sections': REVIEW_SECTIONS, 'review_outcomes': REVIEW_OUTCOMES}
+        cookie = surface + '_session'
+        server.session_cookie_name = '__Host-' + cookie if args.public_origin else cookie
         server.accounts = Accounts(args.store)
         server.contributions = Contributions(args.store)
-        if args.foundry_fixture:
+        server.foundry = None
+        server.demonstration = is_foundry and not args.atelier
+        if not is_foundry:
+            try:
+                server.cases, catalog = load_catalog()
+            except (OSError, ValueError, KeyError) as error:
+                parser.exit(1, f'Impossible de charger les jeux de données acceptés · {error}\n')
+            server.catalog = catalog | {'review_sections': REVIEW_SECTIONS, 'review_outcomes': REVIEW_OUTCOMES}
+        elif args.foundry_fixture:
             from .foundry import Foundry
             rows = json.loads((args.foundry_fixture / 'records.json').read_bytes())
             base = json.loads((args.foundry_fixture / 'base.json').read_bytes())
@@ -283,9 +313,9 @@ def main():
         else:
             from .published_catalog import installed_foundry
             server.foundry = installed_foundry(ROOT, args.store, args.public_origin)
-        server.catalog['foundry'] = server.foundry is not None
         origin = args.public_origin or f'http://127.0.0.1:{server.server_port}'
-        print(f'Corpus LCB-FT · {origin}', flush=True)
+        label = 'Reasoning Foundry' if is_foundry else 'Corpus LCB-FT'
+        print(f'{label} · {origin}', flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

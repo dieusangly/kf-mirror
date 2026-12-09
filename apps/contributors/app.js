@@ -2,68 +2,24 @@
 
 const filters = document.querySelector("#filters");
 const detail = document.querySelector("#case-detail");
-const feedback = document.querySelector("#feedback");
-const loginForm = document.querySelector("#login-form");
 const sourceForm = document.querySelector("#source-form");
 const reviewForm = document.querySelector("#review-form");
 const typologyForm = document.querySelector("#typology-form");
 const withdrawForm = document.querySelector("#withdraw-form");
-const pages = ["cases", "sources", "typologies", "foundry", "history", "faq"];
+const pages = ["cases", "sources", "typologies", "history", "faq"];
 const details = new Map();
-const dateFormat = new Intl.DateTimeFormat("fr-FR", {dateStyle: "medium", timeStyle: "short"});
 const kinds = {synthetic: "Pilote synthétique", source_backed: "Règles sourcées"};
 const answers = {entailed: "Conclusion établie", unknown: "Information insuffisante", conflict: "Informations contradictoires"};
 const languages = {fr: "FR", en: "EN", both: "FR et EN", other: "Autre"};
 const pending = "Enregistré · traitement non lancé";
 let catalog;
 let contributions;
-let user;
 let visibleCase;
 let reviewTarget;
 let currentLanguage = "fr";
 let currentPage = "cases";
-let renderSequence = 0;
-let sessionSequence = 0;
 
-const escape = (value) => String(value ?? "").replace(/[&<>"']/g, (character) => ({
-  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
-})[character]);
-const normalize = (value) => value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
-const formattedDate = (date) => dateFormat.format(new Date(date));
 const scenarioCount = (count) => `${count} scénario${count > 1 ? "s" : ""}`;
-
-function route(params = {}) {
-  const query = new URLSearchParams(Object.entries(params).filter(([, value]) => value)).toString();
-  return query ? "/?" + query : "/";
-}
-
-function externalLink(url, label) {
-  try {
-    if (!["http:", "https:"].includes(new URL(url).protocol)) return "";
-  } catch {
-    return "";
-  }
-  return `<a href="${escape(url)}" target="_blank" rel="noopener noreferrer">${label}</a>`;
-}
-
-async function jsonRequest(url, data) {
-  const session = sessionSequence;
-  const response = await fetch(url, data === undefined ? {} : {
-    method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(data),
-  });
-  const result = await response.json();
-  if (response.status === 401 && url !== "/api/login" && user && session === sessionSequence) {
-    showSignedOut("Votre session a expiré. Connectez-vous à nouveau.");
-  }
-  if (!response.ok) throw new Error(result.error || "Une erreur est survenue.");
-  return result;
-}
-
-function announce(message) {
-  feedback.hidden = !message;
-  feedback.textContent = message || "";
-  if (message) feedback.focus();
-}
 
 function navigate(url, options = {}) {
   history[options.replace ? "replaceState" : "pushState"](null, "", url);
@@ -388,16 +344,6 @@ function render(focusCase = false) {
   if (currentPage === "sources") renderSources();
   if (currentPage === "typologies") renderTypologies();
   if (currentPage === "history") renderHistory(sequence);
-  if (catalog.foundry && ["history", "foundry"].includes(currentPage)) renderFoundry(sequence, currentPage);
-  if (currentPage === "foundry" && !catalog.foundry) document.querySelector("#rf-content").textContent = "Inventaire indisponible.";
-}
-
-function openForm(form) {
-  form.reset();
-  form.querySelector(".form-error").hidden = true;
-  if (form === sourceForm) updateSourceMode();
-  if (form === typologyForm) updateTypologyType();
-  form.closest("dialog").showModal();
 }
 
 function updateSourceMode() {
@@ -481,26 +427,14 @@ async function restoreContribution(button) {
   }
 }
 
-function showSignedOut(message) {
-  sessionSequence++;
-  renderSequence++;
-  user = catalog = contributions = visibleCase = reviewTarget = undefined;
+function resetWorkspace() {
+  catalog = contributions = visibleCase = reviewTarget = undefined;
   details.clear();
   for (const page of pages) document.getElementById(page).hidden = true;
   for (const id of ["case-count", "case-links", "case-detail", "contributed-sources", "corpus-sources",
-    "coverage", "proposals", "rf-content", "rf-history", "history-entries", "account-name", "review-context", "withdraw-target"]) {
+    "coverage", "proposals", "history-entries", "review-context", "withdraw-target"]) {
     document.getElementById(id).replaceChildren();
   }
-  for (const dialog of document.querySelectorAll("dialog")) {
-    dialog.close();
-    dialog.querySelector("form").reset();
-  }
-  for (const id of ["app-nav", "sign-out", "account-name", "load-status"]) {
-    document.getElementById(id).hidden = true;
-  }
-  document.querySelector("#sign-in").hidden = false;
-  document.querySelector("#signed-out").hidden = false;
-  announce(message);
 }
 
 document.addEventListener("click", (event) => {
@@ -550,35 +484,10 @@ detail.addEventListener("click", (event) => {
   }
 });
 
-document.querySelector("#sign-in").addEventListener("click", () => {
-  openForm(loginForm);
-  loginForm.elements.email.focus();
-});
-loginForm.closest("dialog").addEventListener("close", () => loginForm.reset());
-document.querySelector("#sign-out").addEventListener("click", async (event) => {
-  const button = event.currentTarget;
-  button.disabled = true;
-  try {
-    await jsonRequest("/api/logout", {});
-    showSignedOut("Vous êtes déconnecté.");
-  } catch {
-    announce("La déconnexion est indisponible. Réessayez.");
-  } finally {
-    button.disabled = false;
-  }
-});
-document.querySelector("#add-source").addEventListener("click", () => openForm(sourceForm));
-document.querySelector("#add-typology").addEventListener("click", () => openForm(typologyForm));
+document.querySelector("#add-source").addEventListener("click", () => openForm(sourceForm, updateSourceMode));
+document.querySelector("#add-typology").addEventListener("click", () => openForm(typologyForm, updateTypologyType));
 sourceForm.addEventListener("change", (event) => { if (event.target.name === "mode") updateSourceMode(); });
 typologyForm.elements.type.addEventListener("change", updateTypologyType);
-for (const dialog of document.querySelectorAll("dialog")) {
-  dialog.querySelectorAll("[data-close]").forEach((button) => button.addEventListener("click", () => {
-    if (dialog.querySelector("form").getAttribute("aria-busy") !== "true") dialog.close();
-  }));
-  dialog.addEventListener("cancel", (event) => {
-    if (dialog.querySelector("form").getAttribute("aria-busy") === "true") event.preventDefault();
-  });
-}
 const fileField = document.querySelector("#file-field");
 fileField.addEventListener("dragover", (event) => { event.preventDefault(); fileField.classList.add("is-dragged"); });
 fileField.addEventListener("dragleave", () => fileField.classList.remove("is-dragged"));
@@ -591,7 +500,6 @@ fileField.addEventListener("drop", (event) => {
   sourceForm.elements.file.files = transfer.files;
 });
 
-onSubmit(loginForm, "/api/login", null, ({user: profile}) => showSignedIn(profile));
 onSubmit(sourceForm, "/api/sources", "source",
   () => navigate(route({page: "sources"}), {message: pending}),
   async ({file, ...fields}) => {
@@ -614,46 +522,14 @@ function addOptions(select, entries, keepPlaceholder = false) {
   for (const [value, label] of entries) select.add(new Option(label, value));
 }
 
-async function showSignedIn(profile) {
-  const session = ++sessionSequence;
-  user = profile;
-  const status = document.querySelector("#load-status");
-  status.textContent = "Chargement du corpus…";
-  status.hidden = false;
-  document.querySelector("#signed-out").hidden = true;
-  document.querySelector("#sign-in").hidden = true;
-  document.querySelector("#sign-out").hidden = false;
-  const name = document.querySelector("#account-name");
-  name.textContent = profile.name;
-  name.hidden = false;
-  announce();
-  try {
-    const loaded = await Promise.all([jsonRequest("/api/catalog"), jsonRequest("/api/contributions")]);
-    if (session !== sessionSequence) return;
-    [catalog, contributions] = loaded;
-    document.querySelector('[data-page="foundry"]').hidden = !catalog.foundry;
-    document.querySelector('[data-page="cases"]').textContent = catalog.foundry ? "Scénarios historiques" : "Scénarios";
-    addOptions(filters.elements.family, Object.entries(catalog.families).map(([code, label]) => [code, code + " — " + label]), true);
-    addOptions(filters.elements.category, Object.entries(catalog.categories).map(([code, label]) => [code, code + " — " + label]), true);
-    addOptions(reviewForm.elements.section, catalog.review_sections.map((label) => [label, label]));
-    addOptions(reviewForm.elements.outcome, catalog.review_outcomes.map((label) => [label, label]));
-    document.querySelector("#app-nav").hidden = false;
-    status.hidden = true;
-    render();
-  } catch {
-    if (session === sessionSequence) status.textContent = "Le corpus est indisponible. Rechargez la page.";
-  }
-}
-
-async function start() {
-  const status = document.querySelector("#load-status");
-  try {
-    const {user: profile} = await jsonRequest("/api/session");
-    if (profile) await showSignedIn(profile);
-    else showSignedOut();
-  } catch {
-    status.textContent = "La connexion est indisponible. Rechargez la page.";
-  }
+async function loadWorkspace(session) {
+  const loaded = await Promise.all([jsonRequest("/api/catalog"), jsonRequest("/api/contributions")]);
+  if (session !== sessionSequence) return;
+  [catalog, contributions] = loaded;
+  addOptions(filters.elements.family, Object.entries(catalog.families).map(([code, label]) => [code, code + " — " + label]), true);
+  addOptions(filters.elements.category, Object.entries(catalog.categories).map(([code, label]) => [code, code + " — " + label]), true);
+  addOptions(reviewForm.elements.section, catalog.review_sections.map((label) => [label, label]));
+  addOptions(reviewForm.elements.outcome, catalog.review_outcomes.map((label) => [label, label]));
 }
 
 start();

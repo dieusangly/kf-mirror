@@ -48,7 +48,8 @@ const rfTaxGroups = {family:"Familles",topic:"Sujets",category:"Catégories de r
 const rfTaxName = row => {
   if (row.dimension !== "family") return row.label;
   const id = row.pin.split("@")[0];
-  if (id === "ty-liaison") return "KYC + BO";
+  if (id === "ty-liaison") return "KYC + BO (Articulation des deux)";
+  if (id === "fiscal/ty-droit-fiscal") return "DF (Droit fiscal)";
   const acronym = {"ty-kyc":"KYC","ty-be":"BO"}[id];
   return acronym ? `${acronym} (${row.label})` : row.label;
 };
@@ -91,8 +92,8 @@ const rfFiscalCaseTitles = {
   "df-21b@1": "Vérifier l’origine d’une notification fiscale",
   "df-22a@1": "Identifier les destinataires d’une demande de prorogation",
 };
-const rfArmLabels = {E3:"E3 · Raisonnement sur preuves en texte libre",
-  E4:"E4 · Raisonnement guidé par des preuves structurées"};
+const rfArmLabels = {E3:"Raisonnement avec des preuves en texte libre",
+  E4:"Raisonnement avec des preuves structurées"};
 const rfUnprefixed = row => row.pin.slice(row.catalog_prefix?.length ?? 0);
 const rfEditionLabel = label => label.replace(/ · LEGIARTI\d+$/, "");
 const rfTaskTopics = {"ty-s-identite@1":"Identité du client et du représentant"};
@@ -196,7 +197,7 @@ function rfCatalog(data) {
 const rfSection = (title, body) => body ? `<section class="rf-reading"><h4>${escape(title)}</h4>${body}</section>` : "";
 const rfText = value => value ? `<p class="rf-copy">${escape(value)}</p>` : "";
 const rfList = values => values?.length ? `<ul class="rf-copy-list">${values.map(value=>`<li>${escape(value)}</li>`).join("")}</ul>` : "";
-const rfDetails = (title, body) => `<details><summary>${escape(title)}</summary><div class="rf-disclosure">${body}</div></details>`;
+const rfDetails = (title, body, open=false) => `<details${open?" open":""}><summary>${escape(title)}</summary><div class="rf-disclosure">${body}</div></details>`;
 const rfSetting = (label, value) => value ? `<div><dt>${escape(label)}</dt><dd>${escape(value)}</dd></div>` : "";
 const rfSettings = fields => `<dl class="rf-meta">${fields.map(([label,value])=>rfSetting(label,value)).join("")}</dl>`;
 const rfRoleName = role => ({author:"Auteur",machine:"Vérification outillée",expert:"Expert",
@@ -267,10 +268,14 @@ function rfSteps(trace, item, links) {
       rfDetails(`Observations des outils (${item.observations.length})`,rfJSON(item.observations)) : "");
 }
 
+function rfTraceBody(item, links, fiscalTopic) {
+  const trace = item.trajectory;
+  return (trace.final_answer ? rfDetails(fiscalTopic ? "Réponse proposée" : "Réponse du solveur",
+    rfAnswer(trace.final_answer), Boolean(fiscalTopic)) : "") + rfSteps(trace,item,links);
+}
+
 function rfRecordBody(item, links, fiscalTopic) {
   const {record:row,trajectory:trace,disposition:d} = item;
-  const traceBody = () => (trace.final_answer ? rfDetails(fiscalTopic ? "Réponse proposée" : "Réponse du solveur",
-    rfAnswer(trace.final_answer)) : "")+rfSteps(trace,item,links);
   switch (row.kind) {
     case "scenario": {
       const input = row.input;
@@ -279,16 +284,16 @@ function rfRecordBody(item, links, fiscalTopic) {
         +rfSettings([["Niveau",rfLevels[row.difficulty_level || "missing"]],["Complexité",row.complexity]])
         +rfSection("Contexte et faits",rfSettings([["Date d’évaluation",input.assessment_date],["Juridiction",input.jurisdiction]])
           +rfDetails(`Faits du dossier (${input.facts.length}) et sources`,
-            rfText(input.scope)+`<ul class="rf-copy-list">${facts}</ul>`+rfSection("Sources du dossier",links(input.sources))))
+            rfText(input.scope)+`<ul class="rf-copy-list">${facts}</ul>`+rfSection("Sources du dossier",links(input.sources)),
+            Boolean(item.reasoning_trajectories?.length)))
         +(item.reviewer_access_required ? rfText("Les comptes Experts et Relecteurs indépendants ont accès aux trajectoires fiscales disponibles.") : "")
-        +(item.reasoning_trajectories?.length ? rfSection("Trajectoires de raisonnement",links(item.reasoning_trajectories,"trajectory")) : "")
         +(d ? `<div class="rf-notice"><strong>${escape(rfOutcomes[d.avis_final.outcome])}</strong> · ${escape(d.avis_final.reason)}</div>` : "")
         +(trace?.final_answer ? rfDetails("Réponse du solveur",rfAnswer(trace.final_answer)+links([rfKey(trace)])) : "")
         +(d ? rfDetails("Réponse de référence",`<div data-rf-preview="${escape(d.reference)}"></div>`+links([d.reference])) : "")
         +(trace ? rfSteps(trace,item,links) : "")
         +(d ? rfDetails("Avis de relecture",`<div data-rf-preview="${escape(d.revue)}"></div>`+links([d.revue])) : "");
     }
-    case "trajectory": return links([row.scenario],fiscalTopic ? "scenario" : undefined)+traceBody();
+    case "trajectory": return links([row.scenario])+rfTraceBody(item,links,fiscalTopic);
     case "reference": return links([row.scenario])+rfReference(row,links);
     case "review": return rfReview(row,links);
     case "judgment": return rfSettings([["Étape",row.step_id],["Contrôle",rfDimension(row.dimension)],
@@ -322,44 +327,54 @@ function rfRecordBody(item, links, fiscalTopic) {
   }
 }
 
-async function renderFoundry(sequence, page, previous=null) {
+async function renderFoundry(sequence, page, state) {
   const el = document.querySelector(page === "foundry" ? "#rf-content" : "#rf-history");
   el.innerHTML = "<p>Chargement de l’inventaire…</p>";
   try {
     const data = await jsonRequest("/api/foundry");
     if (sequence !== renderSequence) return;
     if (page === "history") rfHistory(el, data, sequence);
-    else rfWorkspace(el, data, sequence, previous);
+    else rfWorkspace(el, data, sequence, state);
   } catch (error) {
     if (sequence === renderSequence) el.textContent = error.message;
   }
 }
 
 function rfHistory(el, data, seq) {
-  el.innerHTML = `<h2>Contributions Reasoning Foundry</h2><div class="rf-fields">
-    <label>Mode d’origine<select name="origin">${rfOpt("", "Tous les modes")}${rfOpt("demonstration","Démonstration")}${rfOpt("production","Production")}</select></label>
-    <label>État du dépôt<select name="status">${rfOpt("", "Tous les états")}${Object.entries(rfStates).map(([k,v])=>rfOpt(k,v)).join("")}</select></label></div>
-    <div class="rf-events"></div><div class="rf-operations"></div><h2>Contributions au catalogue historique</h2>`;
+  const actionLabels = {recorded:"Dépôt enregistré", submitted:"Dépôt soumis", admitted:"Dépôt admis",
+    rejected:"Dépôt rejeté", withdrawn:"Dépôt retiré", needs_clarification:"Précision demandée", no_action:"Clôture sans traitement"};
+  const actionLabel = status => actionLabels[status] || rfStates[status] || status;
+  const eventTypes = data.demonstration_only ? ["recorded","withdrawn"] : Object.keys(rfStates);
+  el.innerHTML = `<p>Journal des actions datées. Un dépôt apparaît ici à chaque événement, par exemple à son enregistrement puis à son retrait.</p>
+    <div class="rf-fields">
+    ${data.demonstration_only?"":`<label>Mode d’origine<select name="origin">${rfOpt("", "Tous les modes")}${rfOpt("demonstration","Démonstration")}${rfOpt("production","Production")}</select></label>`}
+    <label>Type d’événement<select name="status">${rfOpt("", "Tous les événements")}${eventTypes.map(k=>rfOpt(k,actionLabel(k))).join("")}</select></label></div>
+    <div class="rf-events"></div><div class="rf-operations"></div>`;
   const update = () => {
-    const rows = data.receipts.filter(r => (!el.querySelector("[name=origin]").value || r.metadata.original_mode === el.querySelector("[name=origin]").value)
-      && (!el.querySelector("[name=status]").value || r.status === el.querySelector("[name=status]").value));
-    const mode = el.querySelector("[name=origin]").value, status = el.querySelector("[name=status]").value;
+    const mode = el.querySelector("[name=origin]")?.value, status = el.querySelector("[name=status]").value;
+    const rows = data.receipts.filter(r => (!mode || r.metadata.original_mode === mode) && (!status || r.status === status));
     const ops = data.events.map(e => ({date:e.timestamp,actor:e.actor,subject:e.subject,mode:e.original_mode,status:e.status}))
       .concat(data.releases.map(r=>({date:r.occurred_at,actor:r.actor,subject:r.pin,mode:"production",status:"released"})))
       .filter(e=>(!mode||e.mode===mode)&&(!status||e.status===status)).sort((a,b)=>b.date.localeCompare(a.date));
     el.querySelector(".rf-operations").innerHTML = ops.length ? `<details><summary>Décisions et demandes manuelles (${ops.length})</summary>
       ${ops.map(e=>`<p>${escape(formattedDate(e.date))} · compte ${escape(e.actor)} · ${escape(e.subject)} · ${escape(rfStates[e.status]||e.status)}</p>`).join("")}</details>` : "";
-    el.querySelector(".rf-events").innerHTML = rows.map(r => `<details><summary>#${r.id} v${r.version} · ${escape(rfKinds[r.metadata.category])} ·
-      ${escape(rfStates[r.status])} · ${rfMode(r.metadata.original_mode)}</summary><p>${escape(r.actor)} · ${escape(formattedDate(r.occurred_at))}</p>
+    el.querySelector(".rf-events").innerHTML = rows.map(r => `<details><summary>${escape(formattedDate(r.occurred_at))} ·
+      ${escape(actionLabel(r.status))} · #${r.id} · ${escape(rfKinds[r.metadata.category])}</summary>
+      <p>${escape(r.actor)} · Version du reçu ${r.version}${data.demonstration_only?"":" · "+rfMode(r.metadata.original_mode)}</p>
       <p>${escape(r.metadata.requested_change)}</p>
-      ${data.queue.filter(q=>q.contributions.includes("admission-"+r.id+"@1")).map(q=>`<p>${escape(q.pin)} · ${escape(rfStates[q.state]||q.state)} ${escape(q.result||"")}</p>`).join("")}<p>${escape(r.reason)}</p>${r.metadata.source?.filename?`<a href="/api/foundry/documents/${r.id}" download>Pièce jointe · ${escape(r.metadata.source.filename)}</a>`:""}${rfJSON(r.metadata)}</details>`).join("") || "<p>Aucun dépôt pour cette sélection.</p>";
+      ${data.queue.filter(q=>q.contributions.includes("admission-"+r.id+"@1")).map(q=>`<p>${escape(q.pin)} · ${escape(rfStates[q.state]||q.state)} ${escape(q.result||"")}</p>`).join("")}
+      <p>${escape(r.reason)}</p>${r.metadata.source?.filename?`<a href="/api/foundry/documents/${r.id}" download>Pièce jointe · ${escape(r.metadata.source.filename)}</a>`:""}
+      ${rfDetails("Détails techniques du dépôt",rfJSON(r.metadata))}</details>`).join("") || "<p>Aucun événement pour cette sélection.</p>";
   };
   if (seq === renderSequence) { el.onchange = update; update(); }
 }
 
-function rfWorkspace(el, data, seq, previous) {
+function rfWorkspace(el, data, seq, state) {
   const production = data.mode === "production";
   const can = role => data.roles.includes(role);
+  const demo = data.demonstration_only;
+  const canTarget = row => row && !row.candidate &&
+    (!row.catalog_prefix || (demo && data.fiscal_feedback && ["scenario","trajectory"].includes(row.kind)));
   const latest = data.receipts.filter((r,i,rows)=> rows.findIndex(other=>other.id===r.id)===i);
   const index = rfCatalog(data);
   const entries = [...index.values()];
@@ -367,29 +382,39 @@ function rfWorkspace(el, data, seq, previous) {
   const kinds = [...new Set(entries.map(r=>r.kind))].sort((a,b)=>
     (rfRecordTypes[a] || a).localeCompare(rfRecordTypes[b] || b,"fr"));
   const sections = {explore:"Explorer",contribute:"Contribuer",follow:"Suivre les demandes"};
-  const state = previous || {view:"explore",kind:kinds.includes("scenario")?"scenario":kinds[0],
-    search:"",tax:"",selected:"",pin:"",mobileDetail:false,limit:40,trail:[],request:"",receipt:""};
+  const initial = index.get(state.pin);
+  if (state.family===undefined && initial?.catalog_prefix) {
+    state.family=initial.typology.find(key=>index.get(key)?.dimension==="family") || "";
+  }
+  if (initial?.kind === "scenario" && initial.has_pair===false) state.includeUnpaired = true;
   const shortName = row => [row.display,row.secondary].filter(Boolean).join(" · ");
   const options = rows => rows.map(r=>rfOpt(r.pin,rfShort(shortName(r),66)+" — "+r.pin)).join("");
   const matchesTaxonomy=(row,pin)=>row.pin===pin || row.typology.includes(pin);
-  const typologyOptions = kind => Object.entries(rfTaxGroups).map(([dimension,label])=>{
-    const choices = registry.filter(r=>r.dimension===dimension && (kind || (!r.candidate && !r.catalog_prefix)) && (!kind || dimension==="family" ||
+  const typologyOptions = kind => Object.entries(rfTaxGroups).filter(([dimension])=>!kind || dimension!=="family").map(([dimension,label])=>{
+    const choices = registry.filter(r=>r.dimension===dimension && (kind || (!r.candidate && (demo || !r.catalog_prefix))) && (!kind ||
       entries.some(row=>row.kind===kind && matchesTaxonomy(row,r.pin))));
     return choices.length ? `<optgroup label="${escape(label)}">${choices.map(r=>rfOpt(r.pin,r.display)).join("")}</optgroup>` : "";
   }).join("");
   const requests = data.queue.map(q=>rfOpt(q.pin,q.pin+" · "+(q.stale?"Base périmée":(rfStates[q.state]||q.state)))).join("");
+  const proposalKinds = demo ? ["new_source","family","topic","category","problem"] : data.categories;
+  const natureOptions = (values) => values.map(k=>rfOpt(k,demo && k==="new_source" ? "Source" : rfKinds[k])).join("");
+  const proposalOptions = demo ? natureOptions(proposalKinds.slice(0,3)) +
+    `<optgroup label="Autres typologies">${natureOptions(proposalKinds.slice(3))}</optgroup>` : natureOptions(proposalKinds);
   el.innerHTML = `<div class="rf-toolbar">
-    <nav class="rf-nav" aria-label="Espaces Reasoning Foundry">${Object.entries(sections)
-      .map(([key,label])=>`<button type="button" data-rf-view="${key}" aria-controls="rf-${key}">${label}</button>`).join("")}</nav>
-    <p class="rf-mode"><strong>${rfMode(data.mode)}</strong> · ${data.fixture?"Jeu synthétique · circuit de test":"Expertise humaine en attente"}</p></div>
+    <p class="rf-mode"><strong>${rfMode(data.mode)}</strong> · ${demo?"Aucun traitement ni entraînement lancé":data.fixture?"Jeu synthétique · circuit de test":"Expertise humaine en attente"}</p></div>
     <section id="rf-explore" class="rf-explorer" aria-label="Explorer l’inventaire">
       <aside class="rf-browser" aria-label="Recherche et liste de fiches">
         <div class="rf-filters">
           <label>Rechercher<input name="search" type="search" placeholder="Titre, contenu ou identifiant"></label>
-          <label>Type de fiche<select name="kind">${kinds.map(k=>rfOpt(k,rfRecordTypes[k]||k)).join("")}</select></label>
-          <label>Filtrer par typologie<select name="taxonomy" aria-describedby="rf-tax-hint"></select></label>
+          <label>Famille<select name="family"></select></label>
+          <label>Affiner par typologie<select name="taxonomy" aria-describedby="rf-tax-hint"></select></label>
           <label id="rf-level-filter">Niveau<select name="level">${rfOpt("","Tous")}${Object.entries(rfLevels).map(([v,label])=>rfOpt(v,label)).join("")}</select></label>
-          <p id="rf-tax-hint" class="muted">Famille, sujet, catégorie ou problème</p>
+          <p id="rf-tax-hint" class="muted">Sujet, catégorie ou problème</p>
+          <label id="rf-unpaired"><input type="checkbox" name="unpaired"> Inclure les dossiers DF sans paire retenue</label>
+          <details id="rf-type-filter">
+            <summary>Choisir un type de fiche</summary>
+            <label>Type de fiche<select name="kind">${kinds.map(k=>rfOpt(k,rfRecordTypes[k]||k)).join("")}</select></label>
+          </details>
         </div>
         <p id="rf-result-count" class="rf-count" role="status"></p><ul id="rf-record-list" aria-label="Fiches"></ul>
         <button type="button" data-rf-more hidden>Afficher plus de fiches</button>
@@ -402,7 +427,7 @@ function rfWorkspace(el, data, seq, previous) {
     <section id="rf-contribute" class="rf-panel" hidden><h2>Déposer une contribution</h2>
     <p id="rf-contribution-target" class="rf-notice" hidden></p>
     <form id="rf-submit">
-    <label>Nature<select name="category">${data.categories.map(k=>rfOpt(k,rfKinds[k])).join("")}</select></label>
+    <label>Nature<select name="category">${proposalOptions}</select></label>
     <p id="rf-no-target" class="muted" hidden>Aucune version à viser pour cette proposition.</p>
     <div id="rf-target-fields" class="rf-fields" hidden>
       <label>Rechercher une version<input id="rf-target-search" type="search" placeholder="Titre ou identifiant"></label>
@@ -413,8 +438,8 @@ function rfWorkspace(el, data, seq, previous) {
       <label>Titre de la source<input name="title" required maxlength="200"></label>
       <label>Éditeur<input name="issuer" required maxlength="120"></label>
       <label>Édition<input name="edition" required maxlength="100"></label>
-      <label>Fournir la source<select name="source_mode">${rfOpt("file","Joindre un PDF, un HTML ou un XML")}${rfOpt("url","Indiquer une URL")}</select></label>
-      <label id="rf-source-file">Original PDF, HTML ou XML<input name="file" type="file" accept=".pdf,.html,.htm,.xml" required></label>
+      <label>Fournir la source<select name="source_mode">${rfOpt("file",demo?"Joindre un PDF":"Joindre un PDF, un HTML ou un XML")}${rfOpt("url","Indiquer une URL")}</select></label>
+      <label id="rf-source-file">${demo?"PDF":"Original PDF, HTML ou XML"}<input name="file" type="file" accept="${demo?".pdf":".pdf,.html,.htm,.xml"}" required></label>
       <label id="rf-source-url" hidden>Référence URL<input name="url" type="url" required maxlength="2048"></label>
     </div>
     <details><summary>Associer une typologie (facultatif)</summary>
@@ -426,38 +451,43 @@ function rfWorkspace(el, data, seq, previous) {
     <label id="rf-rights-basis" hidden>Fondement des droits<input name="rights_basis" maxlength="1000" disabled></label>
     <p id="rf-rights-pending" class="muted">Vous pouvez enregistrer le dépôt. Les droits restent à établir avant son traitement.</p>
     <p class="muted">${production?"Le dépôt est soumis à qualification.":"Le dépôt ne modifie pas l’inventaire."}</p>
-    <button class="primary">Enregistrer le dépôt</button></form></section>
+    <div class="form-actions"><button type="button" data-rf-return hidden>Revenir à la fiche</button>
+    <button class="primary" type="submit">Enregistrer le dépôt</button></div></form></section>
     <section id="rf-follow" class="rf-panel" hidden><h2>Suivre les demandes</h2>
-    <p>Version courante ${rfLink(data.base,"Ouvrir "+data.base)} · ingénierie et revue internes</p>
+    ${demo?"":`<p>Version courante ${rfLink(data.base,"Ouvrir "+data.base)} · ingénierie et revue internes</p>`}
     ${data.releases.some(r=>r.pin!==data.base) ? rfDetails("Versions antérieures",
       data.releases.filter(r=>r.pin!==data.base).map(r=>rfLink(r.pin)).join(" ")) : ""}
-    <p>Retrouvez les dépôts et les décisions dans <a href="/?page=history" data-route>Historique</a>.</p>
+    <p>Dernier état de chaque dépôt et actions disponibles. Pour retrouver les étapes passées,
+    <a href="/?page=history">voir le journal des événements</a>.</p>
     ${data.queue.length?`<section class="rf-request-panel"><h3>Demandes manuelles</h3>
       <label>Demande<select id="rf-request">${requests}</select></label><div id="rf-queue"></div></section>`:""}
-    <details${latest.length&&!data.queue.length?" open":""}><summary>Suivi des propositions (${latest.length})</summary>
+    <details${latest.length&&!data.queue.length?" open":""}><summary>État actuel des dépôts (${latest.length})</summary>
     ${!latest.length ? "<p>Aucune proposition visible pour ce compte.</p>" : ""}
     <form id="rf-qualify"><label>Proposition<select name="receipt">${latest.map(r=>rfOpt(r.id,`#${r.id} v${r.version} · ${rfKinds[r.metadata.category]} · ${rfStates[r.status]}`)).join("")}</select></label>
-    <label>Motif de la décision<input name="reason" required></label>
+    <div id="rf-receipt-detail"></div>
+    <label>Motif du retrait ou de la décision<input name="reason" required></label>
     ${production && can("admission")?`<label>Autorité documentaire<input name="authority"></label><label>Juridiction<input name="jurisdiction"></label>
     <label>Copie locale de l’édition référencée<input type="file" name="capture" accept=".pdf,.html,.htm,.xml"></label>
     <button value="promote">Promouvoir ce dépôt</button>
     ${["admitted","needs_clarification","rejected","no_action"].map(k=>`<button value="${k}">${rfStates[k]}</button>`).join(" ")}`:""}
     <button value="withdraw">Retirer ce dépôt</button></form></details>
-    ${user.admin?`<form id="rf-mode"><button>Passer en ${production?"Démonstration":"Production"}</button></form>`:""}
+    ${!demo&&user.admin?`<form id="rf-mode"><button>Passer en ${production?"Démonstration":"Production"}</button></form>`:""}
     ${production&&can("authorize")?rfDetails("Autoriser une demande manuelle",latest.some(r=>r.status==="admitted")?`<form id="rf-auth">
     <label>Contribution admise<select name="admitted">${latest.filter(r=>r.status==="admitted").map(r=>rfOpt(r.id,"#"+r.id+" · "+rfKinds[r.metadata.category])).join("")}</select></label>
     <label>Contrat de travail · entrées, opérations, sorties, limites et revue<textarea name="contract" rows="16" required></textarea></label>
     <button>Autoriser la demande</button></form>`:"<p>Il faut d’abord admettre une contribution.</p>"):""}
-    ${data.queue.length?"":"<p>Aucune demande manuelle visible pour ce compte.</p>"}</section>`;
+    ${demo||data.queue.length?"":"<p>Aucune demande manuelle visible pour ce compte.</p>"}</section>`;
   const $ = selector => el.querySelector(selector);
   const action = async (name, fields, refresh=true) => {
     const response = await jsonRequest("/api/foundry/"+name,fields);
     if (seq !== renderSequence) return;
     if (refresh) {
-      announce("Enregistré · "+(response.release||response.review||response.request||rfStates[response.status]||rfMode(response.mode||data.mode)));
+      announce(response.status ? rfStates[response.status] :
+        "Enregistré · "+(response.release||response.review||response.request||rfMode(response.mode||data.mode)));
       if (name==="submit") {
         state.view="follow";
         state.receipt=String(response.id || "");
+        history.replaceState(null,"",route({page:"follow",depot:state.receipt}));
       } else if (name==="promote" && response.id) state.receipt=String(response.id);
       else if (name==="authorize" && response.request) state.request=response.request;
       renderFoundry(seq,"foundry",state);
@@ -468,10 +498,15 @@ function rfWorkspace(el, data, seq, previous) {
     if (form) form.onsubmit = async event => {
       event.preventDefault();
       const button = event.submitter;
+      const returnButton = form.querySelector("[data-rf-return]");
       button.disabled=true;
+      if (returnButton) returnButton.disabled=true;
       try { await callback(new FormData(form),button.value); }
       catch (error) { if (seq===renderSequence) announce(error.message); }
-      finally { button.disabled=false; }
+      finally {
+        button.disabled=false;
+        if (returnButton) returnButton.disabled=false;
+      }
     };
   };
   const explorer=$("#rf-explore"), detail=$("#rf-detail"), list=$("#rf-record-list");
@@ -480,10 +515,7 @@ function rfWorkspace(el, data, seq, previous) {
   const setView=(view, focus=false)=>{
     state.view=view;
     for (const key of Object.keys(sections)) $("#rf-"+key).hidden=key!==view;
-    for (const button of el.querySelectorAll("[data-rf-view]")) {
-      if (button.dataset.rfView===view) button.setAttribute("aria-current","true");
-      else button.removeAttribute("aria-current");
-    }
+    updateFoundryNav(view);
     if (focus) {
       const heading = $("#rf-"+view).querySelector("h2") || $("[name=search]");
       if (heading.tagName==="H2") heading.tabIndex=-1;
@@ -507,11 +539,36 @@ function rfWorkspace(el, data, seq, previous) {
     let label = row ? `${rfRecordTypes[row.kind] || "Fiche"} · ${shortName(row)}` : pin;
     if (kind==="passage") label = `Passage ${i+1}${row ? " · "+rfShort(row.label,42) : ""}`;
     if (kind==="trajectory" && row?.arm) label = rfArmLabels[row.arm];
-    if (kind==="scenario") label = "Ouvrir le scénario";
     return rfLink(pin,label);
   }).join("")}</div>` : "";
   const active=()=>seq===renderSequence && el.contains(detail);
-  let detailSeq=0, renderedPin;
+  const scopedLinks = entry => (pins,kind) => {
+    const prefix=entry?.candidate ? "candidate/" : entry?.catalog_prefix;
+    return links(prefix ? pins.map(pin=>prefix+pin).filter(pin=>index.has(pin)) : pins,kind);
+  };
+  const contributeButton = (entry, label) => canTarget(entry) ?
+    `<button type="button" class="primary" data-rf-contribute="${escape(entry.pin)}">${label}</button>` : "";
+  let detailSeq=0, traceSeq=0, renderedPin;
+  async function showTrace(pin) {
+    const panel=$("#rf-trajectory");
+    const button=[...detail.querySelectorAll("[data-rf-arm]")].find(b=>b.dataset.rfArm===pin);
+    if (!panel || !button) return;
+    state.arm=pin;
+    const n=++traceSeq;
+    detail.querySelectorAll("[data-rf-arm]").forEach(b=>b.setAttribute("aria-pressed",String(b===button)));
+    panel.innerHTML='<p role="status">Chargement du raisonnement…</p>';
+    try {
+      const item=await rfRead(pin);
+      if (!active() || n!==traceSeq || !detail.contains(panel)) return;
+      const entry=index.get(pin);
+      panel.innerHTML=rfTraceBody(item,scopedLinks(entry),entry.fiscalTopic)
+        +contributeButton(entry,"Contribuer à ce raisonnement")
+        +rfDetails("Détails techniques du raisonnement",
+          rfSettings([["Variante expérimentale",entry.arm],["Version",rfKey(item.record)]])+rfJSON(item.record));
+    } catch (error) {
+      if (active() && n===traceSeq && detail.contains(panel)) panel.textContent=error.message;
+    }
+  }
   async function inspect(pin, focus=false, scroll=focus, restore=null) {
     showPosition();
     if (renderedPin===pin) {
@@ -525,25 +582,28 @@ function rfWorkspace(el, data, seq, previous) {
       : '<p>Aucune fiche ne correspond à la recherche et aux filtres.</p>';
     if (!pin) return;
     try {
-      const entry=index.get(pin);
-      const item=entry?.candidate ? {record:entry.candidate,links:[]} : await rfRead(pin);
+      const selected=index.get(pin);
+      const parent=selected?.kind==="trajectory" && selected.arm ? selected.scenario : null;
+      const entry=parent ? index.get(parent) : selected;
+      const item=entry?.candidate ? {record:entry.candidate,links:[]} : await rfRead(parent || pin);
       if (!active() || n!==detailSeq) return;
       const {record:row,disposition:d}=item;
       const type=rfRecordTypes[row.kind] || "Fiche";
       const title=entry?.display || type;
       const subtitle=[entry?.secondary,!entry?.catalog_prefix && rfKey(row),
         entry?.catalog_prefix && "Consultation interne",d && (d.affectation==="evaluation"?"Réservé à l’évaluation":"Développement")].filter(Boolean).join(" · ");
-      const bodyLinks = (pins, kind) => {
-        if (entry?.catalog_prefix) return links(pins.map(k=>entry.catalog_prefix+k).filter(k=>index.has(k)),kind);
-        if (entry?.candidate) return links(pins.map(k=>index.has("candidate/"+k)?"candidate/"+k:k),kind);
-        return links(pins,kind);
-      };
+      const bodyLinks = scopedLinks(entry);
+      const arms=(item.reasoning_trajectories || []).map(k=>entry?.catalog_prefix+k).filter(k=>index.get(k)?.arm);
       const status=d?.reserves.length ? '<span class="rf-status">Revue ciblée</span>' : "";
       detail.innerHTML=`<header class="rf-record-header">
         <div>${title!==type ? `<p class="rf-record-type">${escape(type)}</p>` : ""}<h3 tabindex="-1">${escape(title)}</h3>
         <p class="muted rf-record-id">${escape(subtitle)} ${status}</p></div>
-        ${entry && !entry.candidate && !entry.catalog_prefix ? '<button type="button" class="primary" data-rf-contribute>Contribuer sur cette fiche</button>' : ""}</header>
+        ${contributeButton(entry,"Contribuer à cette fiche")}</header>
         ${rfRecordBody(item,bodyLinks,entry?.fiscalTopic)}
+        ${arms.length ? rfSection("Comparer les raisonnements", `<p class="muted">Les deux réponses s’appuient sur les mêmes pièces. Seule la présentation des preuves au solveur change.</p>
+          <div class="rf-arm-options" role="group" aria-label="Raisonnements">${arms.map(k=>`<button type="button" data-rf-arm="${escape(k)}"
+            aria-controls="rf-trajectory" aria-pressed="false">${escape(rfArmLabels[index.get(k).arm])}</button>`).join("")}</div>
+          <div id="rf-trajectory" aria-live="polite"></div>`) : ""}
         ${item.links.length ? rfDetails(`Versions liées (${item.links.length})`,links(item.links)) : ""}
         ${rfDetails("Données techniques et droits",rfJSON(row))}`;
       for (const preview of detail.querySelectorAll("[data-rf-preview]")) {
@@ -560,6 +620,10 @@ function rfWorkspace(el, data, seq, previous) {
             delete preview.dataset.loaded;
           }
         };
+      }
+      if (arms.length) {
+        await showTrace(arms.includes(state.arm) ? state.arm : parent ? pin : arms[0]);
+        if (!active() || n!==detailSeq) return;
       }
       if (restore) {
         [...detail.querySelectorAll("details")].forEach((panel,index)=>{ panel.open=restore.open.includes(index); });
@@ -580,11 +644,14 @@ function rfWorkspace(el, data, seq, previous) {
   function rowsMatching() {
     const terms=searchTerms(state.search);
     return entries.filter(row=>row.kind===state.kind &&
+      (!state.family || matchesTaxonomy(row,state.family)) &&
       (!state.tax || matchesTaxonomy(row,state.tax)) &&
+      (row.kind!=="scenario" || row.has_pair!==false || state.includeUnpaired) &&
       (row.kind!=="scenario" || !state.level || (row.difficulty_level || "missing")===state.level) && matchesSearch(row,terms));
   }
   function drawList(rows) {
-    $("#rf-result-count").textContent=`${rows.length} fiche${rows.length===1?"":"s"}`;
+    const unit=state.kind==="scenario" ? "scénario" : "fiche";
+    $("#rf-result-count").textContent=`${rows.length} ${unit}${rows.length===1?"":"s"}`;
     list.innerHTML=rows.slice(0,state.limit).map(row=>{
       const meta=[row.secondary,!row.catalog_prefix && (row.candidate ? rfKey(row.candidate) : row.pin)].filter(Boolean).join(" · ");
       return `<li><button type="button" class="rf-record-choice" data-rf-record="${escape(row.pin)}">
@@ -607,15 +674,31 @@ function rfWorkspace(el, data, seq, previous) {
     if (!narrow() || state.mobileDetail) inspect(state.pin);
   }
   const kindInput=$("[name=kind]"), taxInput=$("[name=taxonomy]"), searchInput=$("[name=search]");
+  const kindFilter=$("#rf-type-filter");
+  function showKindFilter() {
+    const type=kindInput.value;
+    kindFilter.querySelector("summary").textContent="Choisir un type de fiche" +
+      (type && type!=="scenario" ? " · "+(rfRecordTypes[type]||type) : "");
+  }
+  const familyInput=$("[name=family]"), unpairedInput=$("[name=unpaired]");
+  familyInput.innerHTML=rfOpt("","Toutes")+registry.filter(row=>row.dimension==="family"&&!row.candidate &&
+    entries.some(entry=>entry.kind==="scenario" && matchesTaxonomy(entry,row.pin)))
+    .map(row=>rfOpt(row.pin,row.display)).join("");
+  familyInput.value=state.family || "";
+  unpairedInput.checked=Boolean(state.includeUnpaired);
   function refreshTaxonomy(kind, selected) {
     taxInput.innerHTML=rfOpt("","Tous")+typologyOptions(kind);
     taxInput.value=selected;
     if (taxInput.selectedIndex===-1) taxInput.value="";
   }
   kindInput.value=kinds.includes(state.kind)?state.kind:kinds[0];
+  kindFilter.open=Boolean(kindInput.value && kindInput.value!=="scenario");
+  showKindFilter();
   const levelInput=$("[name=level]");
   levelInput.value=state.level || "";
   $("#rf-level-filter").hidden=kindInput.value!=="scenario";
+  const hasUnpaired=entries.some(row=>row.kind==="scenario" && row.has_pair===false);
+  $("#rf-unpaired").hidden=kindInput.value!=="scenario" || !hasUnpaired;
   refreshTaxonomy(kindInput.value,state.tax);
   state.kind=kindInput.value;
   state.tax=taxInput.value;
@@ -627,17 +710,25 @@ function rfWorkspace(el, data, seq, previous) {
       refreshTaxonomy(kindInput.value,keep?state.tax:"");
     }
     state.kind=kindInput.value;
+    showKindFilter();
+    state.family=familyInput.value;
     state.tax=taxInput.value;
     state.search=searchInput.value;
     state.level=levelInput.value;
+    state.includeUnpaired=unpairedInput.checked;
     $("#rf-level-filter").hidden=state.kind!=="scenario";
+    $("#rf-unpaired").hidden=state.kind!=="scenario" || !hasUnpaired;
     filter(true);
   }
-  kindInput.onchange=taxInput.onchange=levelInput.onchange=searchInput.oninput=updateFilters;
+  kindInput.onchange=familyInput.onchange=taxInput.onchange=levelInput.onchange=unpairedInput.onchange=searchInput.oninput=updateFilters;
   const sourceForm=$("#rf-submit"), fields=sourceForm.elements;
   const targets=fields.targets, targetSearch=$("#rf-target-search"), targetNote=$("#rf-target-note");
   const depositFields=()=>rfDepositFields[fields.category.value] || {};
-  const acceptsTarget=(spec,row)=>row && !row.candidate && !row.catalog_prefix && (!spec.kinds || spec.kinds.includes(row.kind));
+  const returnButton=$("[data-rf-return]");
+  let contributionOrigin=null;
+  let contextTarget = "";
+  const acceptsTarget=(spec,row)=>canTarget(row) && (!demo || !contextTarget || row.pin===contextTarget) &&
+    (!spec.kinds || spec.kinds.includes(row.kind));
   const selectedTargets=()=>[...targets.selectedOptions].map(option=>option.value).filter(Boolean);
   function showTargets(pins) {
     const box=$("#rf-contribution-target");
@@ -670,7 +761,7 @@ function rfWorkspace(el, data, seq, previous) {
     const spec=depositFields();
     const hasTargets=spec.kinds?.length!==0;
     $("#rf-no-target").hidden=hasTargets;
-    $("#rf-target-fields").hidden=!hasTargets;
+    $("#rf-target-fields").hidden=!hasTargets || Boolean(demo && contextTarget);
     $("#rf-target-label").textContent=spec.single ? "Édition à remplacer" : "Versions visées";
     $("#rf-change-label").textContent=spec.title || "Changement ou avis";
     targetSearch.value="";
@@ -712,11 +803,11 @@ function rfWorkspace(el, data, seq, previous) {
   el.onclick=event=>{
     const button=event.target.closest("button");
     if (!button) return;
-    if (button.hasAttribute("data-rf-view")) {
-      setView(button.dataset.rfView);
-      if (state.view==="explore" && (!narrow() || state.mobileDetail)) inspect(state.pin);
+    if (button.hasAttribute("data-rf-arm")) {
+      showTrace(button.dataset.rfArm);
     } else if (button.hasAttribute("data-rf-record")) {
       state.pin=state.selected=button.dataset.rfRecord;
+      state.arm="";
       state.trail=[];
       state.mobileDetail=true;
       inspect(state.pin,true,narrow() || explorer.getBoundingClientRect().top<0);
@@ -724,8 +815,9 @@ function rfWorkspace(el, data, seq, previous) {
       const pin=button.dataset.rfPin;
       if (state.view==="explore" && pin===state.pin) return;
       const open=[...detail.querySelectorAll("details")].flatMap((panel,index)=>panel.open?[index]:[]);
-      state.trail.push({pin:state.pin,view:state.view,mobile:state.mobileDetail,open,link:pin});
+      state.trail.push({pin:state.pin,arm:state.arm,view:state.view,mobile:state.mobileDetail,open,link:pin});
       state.pin=pin;
+      state.arm="";
       state.mobileDetail=true;
       setView("explore");
       inspect(pin,true);
@@ -733,6 +825,7 @@ function rfWorkspace(el, data, seq, previous) {
       const parent=state.trail.pop();
       if (parent) {
         state.pin=parent.pin;
+        state.arm=parent.arm;
         state.mobileDetail=parent.mobile;
         setView(parent.view,parent.view!=="explore");
         inspect(state.pin,parent.view==="explore",parent.view==="explore",parent.view==="explore"?parent:null);
@@ -749,11 +842,32 @@ function rfWorkspace(el, data, seq, previous) {
     } else if (button.hasAttribute("data-rf-step")) {
       const anchor=[...detail.querySelectorAll("[data-rf-step-anchor]")].find(step=>step.dataset.rfStepAnchor===button.dataset.rfStep);
       anchor?.querySelector("h5")?.focus();
+    } else if (button===returnButton && contributionOrigin) {
+      const {trigger, scroll}=contributionOrigin;
+      contributionOrigin=null;
+      contextTarget="";
+      fields.category.innerHTML=proposalOptions;
+      sourceForm.reset();
+      updateRights();
+      updateDeposit([]);
+      returnButton.hidden=true;
+      announce();
+      setView("explore");
+      window.scrollTo(0,scroll);
+      trigger.focus({preventScroll:true});
     } else if (button.hasAttribute("data-rf-contribute")) {
-      const row=index.get(state.pin);
+      const row=index.get(button.dataset.rfContribute);
+      if (!canTarget(row)) return;
+      contributionOrigin={trigger:button,scroll:window.scrollY};
+      returnButton.hidden=false;
       const category=({scenario:"scenario_correction",reference:"scenario_correction",trajectory:"trajectory_correction",
         model:"knowledge_correction",knowledge:"knowledge_correction",vocabulary:"knowledge_correction",source:"revised_source"})[row.kind] || "positive_review";
-      fields.category.value=category;
+      if (demo) {
+        contextTarget=row.pin;
+        fields.category.innerHTML=row.kind==="source" ? rfOpt(category,rfKinds[category]) :
+          rfOpt("positive_review","Donner un avis")+rfOpt(category==="positive_review"?"negative_review":category,"Signaler un point à corriger");
+      }
+      fields.category.value=demo && row.kind!=="source" ? "positive_review" : category;
       updateDeposit([row.pin]);
       setView("contribute",true);
     }
@@ -780,6 +894,13 @@ function rfWorkspace(el, data, seq, previous) {
   const eligibleActions=()=>{
     const r=latest.find(r=>r.id===Number(qualifier.elements.receipt.value));
     state.receipt=r ? String(r.id) : "";
+    $("#rf-receipt-detail").innerHTML=r ? `<div class="rf-notice" id="depot-${r.id}">
+      <strong>${escape(rfStates[r.status]||r.status)}</strong>
+      <p>${escape(r.metadata.requested_change)}</p>
+      ${r.metadata.targets?.length ? `<p>Version visée · ${escape(r.metadata.targets.map(pin=>rfUnprefixed(index.get(pin) || {pin})).join(" · "))}</p>` : ""}
+      ${r.metadata.source?.title ? `<p>Source · ${escape(r.metadata.source.title)}</p>` : ""}
+      ${r.metadata.source?.filename ? `<a href="/api/foundry/documents/${r.id}" download>Pièce jointe · ${escape(r.metadata.source.filename)}</a>` : ""}
+      </div>` : "";
     for (const button of qualifier.querySelectorAll("button")) {
       const open=r&&!["no_action","withdrawn","rejected"].includes(r.status);
       if (button.value==="withdraw") button.disabled=!open||!(user.admin||r.user_id===user.id);
@@ -840,3 +961,39 @@ function rfWorkspace(el, data, seq, previous) {
     $("#rf-request").onchange=show; show();
   }
 }
+
+function updateFoundryNav(view) {
+  for (const link of document.querySelectorAll("[data-page]")) {
+    if (link.dataset.page===view) link.setAttribute("aria-current","page");
+    else link.removeAttribute("aria-current");
+  }
+}
+
+function resetWorkspace() {
+  for (const id of ["foundry","history","faq"]) document.getElementById(id).hidden=true;
+  for (const id of ["rf-content","rf-history"]) document.getElementById(id).replaceChildren();
+}
+
+function loadWorkspace() {}
+
+function render() {
+  if (!user) return;
+  const params=new URLSearchParams(location.search);
+  const page=params.get("page");
+  const view=["contribute","follow","history","faq"].includes(page) ? page : "explore";
+  document.querySelector("#foundry").hidden=["history","faq"].includes(view);
+  document.querySelector("#history").hidden=view!=="history";
+  document.querySelector("#faq").hidden=view!=="faq";
+  updateFoundryNav(view);
+  const seq=++renderSequence;
+  if (view==="faq") return;
+  if (view==="history") return renderFoundry(seq,"history");
+  const scenario=params.get("scenario");
+  const pin=scenario && /^df-\d+[a-z]@\d+$/.test(scenario) ? "fiscal/"+scenario : scenario || "";
+  renderFoundry(seq,"foundry",{
+    view,kind:"scenario",search:"",tax:"",selected:pin,pin,mobileDetail:Boolean(pin),
+    limit:40,trail:[],request:"",receipt:params.get("depot") || ""
+  });
+}
+
+start();

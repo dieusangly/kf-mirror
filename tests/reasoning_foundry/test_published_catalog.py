@@ -102,6 +102,11 @@ def test_local_catalog_keeps_existing_store_and_permissions(tmp_path, monkeypatc
         assert trace_key not in {r["pin"] for r in combined["records"]}
         with pytest.raises(KeyError):
             active.record(admin, trace_key)
+        review = dict(category="trajectory_correction", targets=[trace_key],
+                      requested_change="Check the published passage.", rationale="Fixture review.",
+                      sensitivity="synthetic", rights_status="unresolved")
+        with pytest.raises(PermissionError):
+            active.change(admin, "submit", review, demonstration=True)
         grant_role(store, "admin@example.invalid", "independent_reviewer")
         entries = {r["pin"]: r for r in active.summary(admin)["records"]}
         assert entries[key]["trajectory_count"] == 1
@@ -110,6 +115,31 @@ def test_local_catalog_keeps_existing_store_and_permissions(tmp_path, monkeypatc
         assert reviewer_scenario["reasoning_trajectories"] == [record_key(trace)]
         assert not reviewer_scenario["reviewer_access_required"]
         assert active.record(admin, trace_key)["findings"] == [judgment]
+        # A demo receipt must stay a demo receipt, even when the existing store is in Production.
+        active.change(admin, "mode", {"mode": "production"})
+        with pytest.raises(PermissionError):
+            active.change(admin, "mode", {"mode": "demonstration"}, demonstration=True)
+        receipt = active.change(admin, "submit", review, demonstration=True)
+        assert receipt["status"] == "recorded"
+        summary = active.summary(admin)
+        assert summary["base_sha256"] == digest
+        assert summary["mode"] == "production"
+        saved = next(r for r in summary["receipts"] if r["id"] == receipt["id"])
+        assert saved["metadata"]["targets"] == [trace_key]
+        assert saved["metadata"]["published_links"] == {
+            trace_key: {"lot": catalog.T4_RUN, "sha256": stable_hash(trace)}
+        }
+        with pytest.raises(ValueError, match="Promotion"):
+            active.change(admin, "promote", receipt | {"reason": "Not allowed"})
+        with pytest.raises(ValueError, match="périmé"):
+            active.change(admin, "submit", review | {"targets": [trace_key + "0"]}, demonstration=True)
+        source = active.change(admin, "submit", review | {
+            "category": "new_source", "targets": [], "source": {
+                "mode": "url", "url": "https://example.invalid/fixture", "title": "Fixture",
+                "issuer": "Publisher", "version": "2026", "language": "fr",
+            },
+        }, demonstration=True)
+        assert source["status"] == "recorded"
         unauthorized = {"id": 2, "admin": False}
         with pytest.raises(PermissionError):
             active.summary(unauthorized)

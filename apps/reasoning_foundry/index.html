@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reasoning Foundry</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/common.js" defer></script>
+  <script src="/foundry.js" defer></script>
+</head>
+<body>
+  <header class="header">
+    <div class="shell header-inner">
+      <a class="brand" href="/">Reasoning Foundry</a>
+      <nav id="app-nav" aria-label="Navigation principale" hidden>
+        <a href="/" data-page="explore" aria-current="page">Explorer</a>
+        <a href="/?page=contribute" data-page="contribute">Contribuer</a>
+        <a href="/?page=follow" data-page="follow">Suivre les demandes</a>
+        <a href="/?page=history" data-page="history">Historique</a>
+        <a href="/?page=faq" data-page="faq">FAQ</a>
+      </nav>
+      <div class="header-actions">
+        <button type="button" class="primary" id="sign-in" hidden>Se connecter</button>
+        <span id="account-name" class="muted" hidden></span>
+        <button type="button" id="sign-out" hidden>Se déconnecter</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <p id="load-status" role="status">Chargement de Reasoning Foundry…</p>
+    <p id="feedback" class="notice" role="status" tabindex="-1" hidden></p>
+    <section id="signed-out" hidden>
+      <h1>Connexion à Reasoning Foundry</h1>
+      <p>Utilisez le compte qui vous a été attribué pour accéder à l’espace contributeurs.</p>
+    </section>
+
+    <section id="foundry" hidden>
+      <h1>Reasoning Foundry</h1>
+      <div id="rf-content"></div>
+    </section>
+    <section id="history" hidden>
+      <h1>Historique</h1>
+      <div id="rf-history"></div>
+    </section>
+    <section id="faq" hidden>
+      <h1>FAQ</h1>
+      <h2>Comparer deux raisonnements</h2>
+      <p>Ouvrez le <a href="/?scenario=df-01a%401">cas du teneur de compte</a>.
+        La question et les faits restent visibles lorsque vous changez de trajectoire.
+        Les réponses proposées sont accompagnées d’un jugement documentaire.
+        Cela ne vaut pas validation par un expert.</p>
+      <h2>Proposer une source</h2>
+      <p>Dans <a href="/?page=contribute">Contribuer</a>, choisissez Source. Joignez le PDF ou indiquez son URL,
+        puis renseignez le titre, l’éditeur, l’édition et l’apport de la source.</p>
+      <h2>Retrouver un avis</h2>
+      <p>Choisissez <strong>Contribuer à cette fiche</strong> sur le scénario ou
+        <strong>Contribuer à ce raisonnement</strong> sous la réponse. Retrouvez le reçu
+        dans <a href="/?page=follow">Suivre les demandes</a> et les événements datés dans
+        <a href="/?page=history">Historique</a>. La démo ne lance aucun traitement.</p>
+    </section>
+  </main>
+
+  <dialog id="login-dialog" aria-labelledby="login-dialog-title">
+    <form id="login-form">
+      <div class="section-header"><h2 id="login-dialog-title">Connexion</h2><button type="button" class="close" data-close aria-label="Fermer">×</button></div>
+      <label>E-mail <input name="email" type="email" autocomplete="username" maxlength="254" required></label>
+      <label>Mot de passe <input name="password" type="password" autocomplete="current-password" maxlength="256" required></label>
+      <p class="form-error" role="alert" hidden></p>
+      <div class="form-actions"><button type="button" data-close>Annuler</button><button type="submit" class="primary">Se connecter</button></div>
+    </form>
+  </dialog>
+
+</body>
+</html>

@@ -116,7 +116,7 @@ def attachment(fields):
     return meta, content
 
 
-def submit(db, session, user, data):
+def submit(db, session, user, data, *, demonstration=False, published_link=None):
     if set(data) - {
         "category",
         "requested_change",
@@ -139,19 +139,28 @@ def submit(db, session, user, data):
     )
     meta.update(
         category=category,
-        original_mode=session.mode,
+        original_mode="demonstration" if demonstration else session.mode,
         rights={**RIGHTS, "basis": rights_basis or "Non renseigné au dépôt.", "status": rights_status},
         sensitivity=choice(data, "sensitivity", ("synthetic", "cleared", "restricted")),
     )
+    published_links = {}
+    kinds = {}
     for field in ("targets", "inputs", "typology"):
         values = data.get(field, [])
-        if (
-            not isinstance(values, list)
-            or len(set(values)) != len(values)
-            or any(k not in scope for k in values)
-        ):
+        if (not isinstance(values, list) or not all(isinstance(k, str) for k in values)
+                or len(set(values)) != len(values)):
             raise ValueError("Lien absent, répété ou périmé · " + field)
+        for key in values:
+            if key in scope:
+                kinds[key] = session._rows[key]["kind"]
+                continue
+            match = published_link(key, field, category) if demonstration and published_link else None
+            if match is None:
+                raise ValueError("Lien absent, répété ou périmé · " + field)
+            kinds[key], published_links[key] = match
         meta[field] = values
+    if published_links:
+        meta["published_links"] = published_links
     expected = {
         "knowledge_correction": ("model", "knowledge", "vocabulary"),
         "scenario_correction": ("scenario", "reference"),
@@ -160,12 +169,12 @@ def submit(db, session, user, data):
     }
     if category in expected and (
         not meta["targets"]
-        or any(session._rows[k]["kind"] not in expected[category] for k in meta["targets"])
+        or any(kinds[k] not in expected[category] for k in meta["targets"])
     ):
         raise ValueError("La correction requiert la version exacte de sa cible.")
     if category == "revised_source" and len(meta["targets"]) != 1:
         raise ValueError("Préciser une seule édition remplacée.")
-    if any(session._rows[k]["kind"] != "typology" for k in meta["typology"]):
+    if any(kinds[k] != "typology" for k in meta["typology"]):
         raise ValueError("Lien de typologie invalide.")
     content = None
     if "source" in data:
@@ -328,9 +337,23 @@ class Foundry:
                 "disposition": dossier,
             }
 
-    def change(self, user, action, data):
+    def published_link(self, db, user, key, field, category):
+        return None
+
+    def change(self, user, action, data, *, demonstration=False):
         try:
             with self.store.session(user, write=True) as (db, session):
+                if demonstration:
+                    if action == "submit":
+                        return submit(
+                            db, session, user, data, demonstration=True,
+                            published_link=lambda key, field, category: self.published_link(db, user, key, field, category),
+                        )
+                    if action == "withdraw":
+                        _, meta = current_receipt(db, data)
+                        if meta["original_mode"] == "demonstration":
+                            return self._receipt(db, session, user, action, data)
+                    raise PermissionError("Action indisponible en démonstration.")
                 return self._change(db, session, user, action, data)
         except (ValidationError, TypeError, KeyError, UnicodeError, RecursionError) as error:
             raise ValueError("Champs, identités ou contrat rf-2 invalides.") from error
@@ -560,6 +583,7 @@ class Foundry:
             if (
                 meta["original_mode"] != "demonstration"
                 or status != "recorded"
+                or meta.get("published_links")
                 or db.execute("SELECT 1 FROM rf_promotions WHERE original=?", (cid,)).fetchone()
             ):
                 raise ValueError("Promotion indisponible.")

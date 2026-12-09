@@ -90,6 +90,35 @@ def deposit(category, **extra):
     }
 
 
+def test_standalone_routes_do_not_cross_the_shared_store(workspace):
+    call, server, path = workspace
+    cookie, _ = login(server, "operator@example.org")
+    server.surface = "foundry"
+    server.demonstration = True
+    # Store a historical attachment in the same SQLite file as the Foundry receipt.
+    historical = Contributions(path).add({"id": 1}, "source", {"filename": "legacy.pdf"}, content=b"legacy")
+    receipt = call("submit", deposit("problem", targets=[]))
+    assert receipt["status"] == "recorded"
+    assert call()["demonstration_only"]
+    call("mode", {"mode": "production"}, status=403)
+    for route in ("/api/catalog", "/api/contributions", "/api/history", f"/documents/{historical['id']}", "/app.js"):
+        assert request(server, route, cookie=cookie)[0] == 404
+    assert request(server, "/api/sources", {}, cookie=cookie)[0] == 404
+    assert request(server, "/api/foundry/documents/" + str(historical["id"]), cookie=cookie)[0] == 404
+    assert b"Reasoning Foundry" in request(server, "/")[2]
+
+    # Switch the test handler to the separately launched Corpus configuration.
+    server.surface = "corpus"
+    server.catalog, server.cases = {}, {}
+    assert b"Corpus LCB-FT" in request(server, "/")[2]
+    assert request(server, "/api/catalog", cookie=cookie)[0] == 200
+    assert request(server, f"/documents/{historical['id']}", cookie=cookie)[2] == b"legacy"
+    assert request(server, f"/documents/{receipt['id']}", cookie=cookie)[0] == 404
+    assert request(server, "/api/foundry", cookie=cookie)[0] == 404
+    assert request(server, "/api/foundry/submit", {}, cookie=cookie)[0] == 404
+    assert request(server, "/foundry.js", cookie=cookie)[0] == 404
+
+
 def qualify(call, receipt, decision="admitted", **fields):
     return call(
         "qualify",
