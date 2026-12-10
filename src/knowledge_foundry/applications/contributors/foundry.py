@@ -151,13 +151,15 @@ def submit(db, session, user, data, *, demonstration=False, published_link=None)
                 or len(set(values)) != len(values)):
             raise ValueError("Lien absent, répété ou périmé · " + field)
         for key in values:
+            match = published_link(key, field, category) if demonstration and published_link else None
             if key in scope:
                 kinds[key] = session._rows[key]["kind"]
-                continue
-            match = published_link(key, field, category) if demonstration and published_link else None
-            if match is None:
+                if match is not None:
+                    meta.setdefault("answer_versions", {})[key] = match[1]
+            elif match is not None:
+                kinds[key], published_links[key] = match
+            else:
                 raise ValueError("Lien absent, répété ou périmé · " + field)
-            kinds[key], published_links[key] = match
         meta[field] = values
     if published_links:
         meta["published_links"] = published_links

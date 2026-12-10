@@ -1,20 +1,20 @@
 "use strict";
 
-const rfKinds = {new_source:"Nouvelle source", revised_source:"Édition révisée", family:"Famille", topic:"Sujet",
+const rfKinds = {new_source:"Nouvelle source", revised_source:"Édition révisée", domain:"Domaine", topic:"Sujet",
   category:"Catégorie de raisonnement", problem:"Problème professionnel", case:"Dossier anonymisé",
-  knowledge_correction:"Correction de connaissance", scenario_correction:"Correction de scénario ou référence",
+  knowledge_correction:"Correction de connaissance", case_correction:"Correction du cas ou de sa réponse",
   trajectory_correction:"Correction de trajectoire", positive_review:"Avis favorable", negative_review:"Avis contesté",
   no_action:"Doublon ou sans impact"};
 const rfDepositFields = {
   new_source:{title:"Apport de la source", kinds:[], document:true},
   revised_source:{title:"Changement apporté par la nouvelle édition", kinds:["source"], document:true, single:true},
-  family:{title:"Famille proposée", kinds:[]},
+  domain:{title:"Domaine proposé", kinds:[]},
   topic:{title:"Sujet proposé", kinds:[]},
   category:{title:"Catégorie de raisonnement proposée", kinds:[]},
   problem:{title:"Problème professionnel à traiter", kinds:[]},
   case:{title:"Description du dossier anonymisé", kinds:[]},
   knowledge_correction:{title:"Correction proposée", kinds:["knowledge","model","vocabulary"]},
-  scenario_correction:{title:"Correction proposée", kinds:["scenario","reference"]},
+  case_correction:{title:"Correction proposée", kinds:["case","reference"]},
   trajectory_correction:{title:"Correction proposée", kinds:["trajectory"]},
   positive_review:{title:"Avis favorable"},
   negative_review:{title:"Point contesté"},
@@ -24,16 +24,24 @@ const rfStates = {recorded:"Enregistré · traitement non lancé", submitted:"So
   rejected:"Rejeté", withdrawn:"Retiré", needs_clarification:"À préciser", no_action:"Clos sans traitement",
   authorized:"Autorisé", running:"Exécution manuelle déclarée", result_received:"Résultat en revue", released:"Version interne validée"};
 const rfRecordTypes = {source:"Source",passage:"Passage",typology:"Typologie",vocabulary:"Vocabulaire",
-  model:"Modèle",knowledge:"Connaissance",opportunity:"Tâche",scenario:"Scénario",reference:"Référence",
+  model:"Modèle",knowledge:"Connaissance",opportunity:"Tâche",case:"Cas pratique",reference:"Référence",
   trajectory:"Trajectoire",judgment:"Jugement",capability:"Capacité de vérification",review:"Revue",
   result:"Résultat de la demande",release:"Version interne"};
 const rfLevels = {facile:"Facile",moyen:"Moyen",difficile:"Difficile",missing:"Non renseigné"};
+const rfPageSize = 50;
 const rfMode = mode => mode === "production" ? "Production" : "Démonstration";
 const rfOpt = (v, label=v) => `<option value="${escape(v)}">${escape(label)}</option>`;
 const rfJSON = data => `<pre>${escape(JSON.stringify(data, null, 2))}</pre>`;
 const rfLink = (pin, label=pin) => `<button type="button" class="rf-link" data-rf-pin="${escape(pin)}"
   title="${escape(pin)}">${escape(label)}</button>`;
 const rfKey = row => `${row.id}@${row.version}`;
+// Only this boundary speaks the vocabulary of stored rf-2 records and receipts.
+const rfCaseKind = kind => kind==="scenario" ? "case" : kind;
+const rfDomainDimension = dimension => dimension==="family" ? "domain" : dimension;
+const rfCasePin = row => row.case_pin ?? row.scenario;
+const rfCategory = value => ({family:"domain",scenario_correction:"case_correction"})[value] || value;
+const rfStoredCategory = value => ({domain:"family",case_correction:"scenario_correction"})[value] || value;
+const rfContributionLabel = value => rfKinds[rfCategory(value)] || value;
 const rfRead = pin => jsonRequest("/api/foundry/records/"+encodeURIComponent(pin).replace("%40","@"));
 const rfShort = (value, limit=58) => {
   const words = String(value).trim().split(/\s+/);
@@ -44,9 +52,9 @@ const rfShort = (value, limit=58) => {
   }
   return title.length > limit ? title.slice(0,limit-1) + "…" : title;
 };
-const rfTaxGroups = {family:"Familles",topic:"Sujets",category:"Catégories de raisonnement",problem:"Problèmes professionnels"};
+const rfTaxGroups = {domain:"Domaines",topic:"Sujets",category:"Catégories de raisonnement",problem:"Problèmes professionnels"};
 const rfTaxName = row => {
-  if (row.dimension !== "family") return row.label;
+  if (row.dimension !== "domain") return row.label;
   const id = row.pin.split("@")[0];
   if (id === "ty-liaison") return "KYC + BO (Articulation des deux)";
   if (id === "fiscal/ty-droit-fiscal") return "DF (Droit fiscal)";
@@ -57,7 +65,7 @@ const rfCaseTopics = {"ty-s-identite@1":"Identité avant signature","ty-s-objet@
   "ty-s-qualites@1":"Rôles des parties","ty-s-droits@1":"Capital et droits de vote","ty-s-repli@1":"BE en dernier ressort",
   "ty-s-coherence@1":"Cohérence d’un flux","ty-s-mutation@1":"Changement de bénéficiaire effectif",
   "ty-s-ppe@1":"BE politiquement exposé"};
-const rfCaseVariants = {"d-773ef9c92aad@1":"Identité déclarée","d-6ee7c3f70393@1":"Original et dates",
+const rfCaseSubtitles = {"d-773ef9c92aad@1":"Identité déclarée","d-6ee7c3f70393@1":"Original et dates",
   "d-9a9bcf90b00d@1":"Identité et mandat","d-9a7c79710f77@1":"Parties et flux futurs",
   "d-6ebac317b948@1":"Montants et contreparties","d-bd75596d5957@1":"Décision et suivi du versement",
   "d-74706e21829e@1":"Patrimoine et chaîne de paiement","d-612bea55a4ce@1":"Propriété et paiement",
@@ -92,8 +100,6 @@ const rfFiscalCaseTitles = {
   "df-21b@1": "Vérifier l’origine d’une notification fiscale",
   "df-22a@1": "Identifier les destinataires d’une demande de prorogation",
 };
-const rfArmLabels = {E3:"Raisonnement avec des preuves en texte libre",
-  E4:"Raisonnement avec des preuves structurées"};
 const rfUnprefixed = row => row.pin.slice(row.catalog_prefix?.length ?? 0);
 const rfEditionLabel = label => label.replace(/ · LEGIARTI\d+$/, "");
 const rfTaskTopics = {"ty-s-identite@1":"Identité du client et du représentant"};
@@ -120,41 +126,37 @@ function rfCatalog(data) {
   // A proposal can share an intended rf-2 pin with a result still in review.
   const browsePin = pin => proposed.has(pin) ? "candidate/"+pin : pin;
   const candidates = (data.typology_candidates || []).map(record=>({pin:browsePin(rfKey(record)),kind:record.kind,
-    label:record.label,dimension:record.dimension,typology:record.related.map(browsePin),candidate:record}));
-  const records = [...data.records,...candidates];
+    label:record.label,dimension:rfDomainDimension(record.dimension),typology:record.related.map(browsePin),candidate:record}));
+  const released = data.records.map(row=>({...row,kind:rfCaseKind(row.kind),dimension:rfDomainDimension(row.dimension)}));
+  const records = [...released,...candidates];
   const index = new Map(records.map(row=>[row.pin,row]));
   const linkedCases = new Map();
   for (const d of data.dispositions) {
     for (const pin of [d.trajectoire,d.reference,d.revue,...Object.keys(d.jugements)]) linkedCases.set(pin,d.scenario);
   }
-  for (const row of data.records) if (row.scenario) linkedCases.set(row.pin,row.scenario);
+  for (const row of released) if (rfCasePin(row)) linkedCases.set(row.pin,rfCasePin(row));
+  const catalogCases = new Map((data.case_catalog?.cases || []).map(row=>[row.pin,row]));
   const topic = row => row.typology.find(pin=>index.get(pin)?.dimension==="topic");
-  const scenarioTitles = new Map(), variants = new Map();
-  const fiscalTopics = new Map();
-  const byTopic = new Map();
-  for (const row of data.records.filter(row=>row.kind==="scenario")) {
+  const caseTitles = new Map(), caseTopics = new Map(), fiscalTopics = new Map();
+  for (const row of released.filter(row=>row.kind==="case")) {
     const key = topic(row);
-    if (!key) { scenarioTitles.set(row.pin,rfShort(row.label)); continue; }
     const topicEntry = index.get(key);
-    if (rfUnprefixed(topicEntry).startsWith("ty-fisc-s-")) {
+    if (topicEntry) caseTopics.set(row.pin,topicEntry.label);
+    if (topicEntry && rfUnprefixed(topicEntry).startsWith("ty-fisc-s-")) {
       fiscalTopics.set(row.pin,topicEntry.label);
-      scenarioTitles.set(row.pin,rfFiscalCaseTitles[rfUnprefixed(row)] || rfShort(row.label,88));
-      continue;
+      caseTitles.set(row.pin,rfFiscalCaseTitles[rfUnprefixed(row)] || rfShort(row.label,88));
+    } else {
+      const descriptiveTitle = catalogCases.get(row.pin)?.variant_of ? rfCaseSubtitles[row.pin] : null;
+      caseTitles.set(row.pin,descriptiveTitle || rfCaseTopics[key] || rfShort(row.label));
     }
-    if (!byTopic.has(key)) byTopic.set(key,[]);
-    byTopic.get(key).push(row);
   }
-  for (const [key,rows] of byTopic) rows.forEach((row,i)=>{
-    scenarioTitles.set(row.pin,rfCaseTopics[key] || rfShort(index.get(key).label));
-    if (rows.length>1) variants.set(row.pin,rfCaseVariants[row.pin] || "Cas "+(i+1));
-  });
-  const title = (row,scenarioPin,caseTitle) => {
+  const title = (row,casePin,caseTitle) => {
     const id = row.pin.split("@")[0], key = topic(row);
     const pin = rfUnprefixed(row);
-    const variant = variants.get(scenarioPin);
-    const caseSuffix = variant ? " · "+variant : "";
+    const descriptor = rfCaseSubtitles[casePin];
+    const caseSuffix = descriptor && descriptor!==caseTitle ? " · "+descriptor : "";
     switch (row.kind) {
-      case "scenario": return scenarioTitles.get(row.pin);
+      case "case": return caseTitles.get(row.pin);
       case "opportunity": return rfTaskTopics[key] || rfCaseTopics[key] || rfShort(row.label);
       case "knowledge": return rfKnowledgeTitles[id] || rfShort(row.label);
       case "typology": return rfTaxName(row);
@@ -166,7 +168,6 @@ function rfCatalog(data) {
         return target ? "Avis · "+rfShort(target.label,48) : "Avis de relecture";
       }
       case "judgment": {
-        if (row.arm && caseTitle) return caseTitle;
         const step = id.match(/-(E\d+)-/);
         return rfDimension(row.dimension || "Contrôle")+ (step ? " · Étape "+step[1] : "");
       }
@@ -178,18 +179,18 @@ function rfCatalog(data) {
     }
   };
   const entries = records.map(row=>{
-    const scenarioPin = linkedCases.get(row.pin);
-    const caseTitle = scenarioTitles.get(scenarioPin);
-    const display = title(row,scenarioPin,caseTitle);
-    const fiscalTopic = fiscalTopics.get(scenarioPin || row.pin);
-    const secondary = [row.candidate && "Typologie candidate",fiscalTopic,variants.get(row.pin),
-      row.trajectory_count && `${row.trajectory_count} trajectoires`,
-      rfArmLabels[row.arm],
+    const casePin = linkedCases.get(row.pin);
+    const caseTitle = caseTitles.get(casePin);
+    const display = title(row,casePin,caseTitle);
+    const fiscalTopic = fiscalTopics.get(casePin || row.pin);
+    const descriptor = rfCaseSubtitles[row.pin];
+    const secondary = [row.candidate && "Typologie candidate",row.kind==="case" ? caseTopics.get(row.pin) : fiscalTopic,
+      row.kind!=="case" && descriptor!==display && descriptor,
       row.kind==="source" && row.label!==row.pin && !row.catalog_prefix && row.label,
       row.kind==="judgment" && !fiscalTopic && caseTitle].filter(Boolean).join(" · ");
     const tags = row.typology.map(pin=>index.get(pin)).filter(Boolean);
-    const search = normalize([row.pin,row.label,display,secondary,...tags.flatMap(tag=>[tag.label,rfTaxName(tag)])].join(" "));
-    return {...row,display,secondary,search,fiscalTopic};
+    const search = normalize([row.pin,row.label,display,secondary,descriptor,...tags.flatMap(tag=>[tag.label,rfTaxName(tag)])].join(" "));
+    return {...row,display,secondary,search,fiscalTopic,variant_of:catalogCases.get(row.pin)?.variant_of || null};
   });
   return new Map(entries.map(row=>[row.pin,row]));
 }
@@ -261,7 +262,7 @@ function rfSteps(trace, item, links) {
       ${judgments.length ? rfDetails(`Jugements de cette étape (${judgments.length})`,`<ul class="rf-judgments">${judgments.map(rfJudgment).join("")}</ul>`) : ""}
     </section>`;
   }).join("");
-  return rfDetails(`Étapes et preuves · ${stepCount} · ${judgmentCount}`,steps+
+  return rfDetails(`Raisonnement · ${stepCount} · ${judgmentCount}`,steps+
     (overall.length ? rfSection(overall.length===1 ? "Jugement sur la réponse" : "Jugements sur la réponse",
       `<ul class="rf-judgments">${overall.map(rfJudgment).join("")}</ul>`) : ""))
     +(item.observations_recorded && item.observations.length ?
@@ -270,31 +271,37 @@ function rfSteps(trace, item, links) {
 
 function rfTraceBody(item, links, fiscalTopic) {
   const trace = item.trajectory;
-  return (trace.final_answer ? rfDetails(fiscalTopic ? "Réponse proposée" : "Réponse du solveur",
+  return (trace.final_answer ? rfDetails("Réponse proposée",
     rfAnswer(trace.final_answer), Boolean(fiscalTopic)) : "") + rfSteps(trace,item,links);
 }
 
 function rfRecordBody(item, links, fiscalTopic) {
-  const {record:row,trajectory:trace,disposition:d} = item;
-  switch (row.kind) {
-    case "scenario": {
+  const {record:row} = item;
+  switch (rfCaseKind(row.kind)) {
+    case "case": {
       const input = row.input;
       const facts = input.facts.map(fact=>`<li><strong>${escape(fact.id)}</strong> ${escape(fact.text)}</li>`).join("");
-      return rfSection("Tâche du scénario",rfText(input.task))
-        +rfSettings([["Niveau",rfLevels[row.difficulty_level || "missing"]],["Complexité",row.complexity]])
-        +rfSection("Contexte et faits",rfSettings([["Date d’évaluation",input.assessment_date],["Juridiction",input.jurisdiction]])
-          +rfDetails(`Faits du dossier (${input.facts.length}) et sources`,
-            rfText(input.scope)+`<ul class="rf-copy-list">${facts}</ul>`+rfSection("Sources du dossier",links(input.sources)),
-            Boolean(item.reasoning_trajectories?.length)))
-        +(item.reviewer_access_required ? rfText("Les comptes Experts et Relecteurs indépendants ont accès aux trajectoires fiscales disponibles.") : "")
-        +(d ? `<div class="rf-notice"><strong>${escape(rfOutcomes[d.avis_final.outcome])}</strong> · ${escape(d.avis_final.reason)}</div>` : "")
-        +(trace?.final_answer ? rfDetails("Réponse du solveur",rfAnswer(trace.final_answer)+links([rfKey(trace)])) : "")
-        +(d ? rfDetails("Réponse de référence",`<div data-rf-preview="${escape(d.reference)}"></div>`+links([d.reference])) : "")
-        +(trace ? rfSteps(trace,item,links) : "")
-        +(d ? rfDetails("Avis de relecture",`<div data-rf-preview="${escape(d.revue)}"></div>`+links([d.revue])) : "");
+      const ref = item.answer;
+      return rfSection("Question",rfText(input.task))
+        +rfSettings([["Niveau",rfLevels[row.difficulty_level || "missing"]],["Complexité",row.complexity],
+          ["Date d’évaluation",input.assessment_date],["Juridiction",input.jurisdiction]])
+        +rfSection("Faits",rfText(input.scope)+`<ul class="rf-copy-list">${facts}</ul>`)
+        +rfSection("Sources",links(input.sources))
+        +(item.reviewer_access_required ? rfText("Relu par un agent · validation experte en attente")
+          +rfText("La lecture de la réponse fiscale requiert une habilitation expert ou relecteur indépendant.") : "")
+        +(ref ? rfSection("Réponse",rfList(ref.decisions))
+          +rfSection("Raisonnement",rfList(ref.findings)
+            +rfSection("Informations manquantes",rfList(ref.missing_facts))
+            +rfSection("Autres options",rfList(ref.alternatives))
+            +rfSection("Passages cités",links(ref.passages,"passage")))
+          +rfText(item.expert_validation ? "Validation experte enregistrée · "+formattedDate(item.expert_validation.timestamp)
+            : "Relu par un agent · validation experte en attente")
+          +rfDetails("Provenance et relecture",rfSettings([["Lot",item.answer_lot],["Version de la réponse",rfKey(ref)],
+            ["Relecture",rfKey(item.answer_review)],["Date",formattedDate(item.answer_review.timestamp)]])
+            +rfText(item.answer_review.reason)) : "");
     }
-    case "trajectory": return links([row.scenario])+rfTraceBody(item,links,fiscalTopic);
-    case "reference": return links([row.scenario])+rfReference(row,links);
+    case "trajectory": return links([rfCasePin(row)])+rfTraceBody(item,links,fiscalTopic);
+    case "reference": return links([rfCasePin(row)])+rfReference(row,links);
     case "review": return rfReview(row,links);
     case "judgment": return rfSettings([["Étape",row.step_id],["Contrôle",rfDimension(row.dimension)],
       ["Résultat",rfOutcomes[row.outcome]],["Vérificateur",row.verifier]])
@@ -312,7 +319,7 @@ function rfRecordBody(item, links, fiscalTopic) {
       ["Autorité",row.authority]])+externalLink(row.uri,"Ouvrir la source");
     case "vocabulary": return rfSection("Signification",rfText(row.meaning))+rfSection("Distinctions",rfList(row.distinctions))
       +rfSection("Passages",links(row.passages));
-    case "typology": return rfSettings([["Dimension",rfTaxGroups[row.dimension]]])+rfSection("Définition",rfText(row.definition))
+    case "typology": return rfSettings([["Dimension",rfTaxGroups[rfDomainDimension(row.dimension)]]])+rfSection("Définition",rfText(row.definition))
       +rfSection("Périmètre",rfText(row.scope))+rfSection("Fiches associées",links([...row.parents,...row.related]));
     case "capability": return rfSection("Contrôle",rfText(row.semantics))+rfSection("Limites",rfText(row.applicability))
       +rfSettings([["Méthode",row.backend],["Version",row.backend_version]]);
@@ -359,7 +366,7 @@ function rfHistory(el, data, seq) {
     el.querySelector(".rf-operations").innerHTML = ops.length ? `<details><summary>Décisions et demandes manuelles (${ops.length})</summary>
       ${ops.map(e=>`<p>${escape(formattedDate(e.date))} · compte ${escape(e.actor)} · ${escape(e.subject)} · ${escape(rfStates[e.status]||e.status)}</p>`).join("")}</details>` : "";
     el.querySelector(".rf-events").innerHTML = rows.map(r => `<details><summary>${escape(formattedDate(r.occurred_at))} ·
-      ${escape(actionLabel(r.status))} · #${r.id} · ${escape(rfKinds[r.metadata.category])}</summary>
+      ${escape(actionLabel(r.status))} · #${r.id} · ${escape(rfContributionLabel(r.metadata.category))}</summary>
       <p>${escape(r.actor)} · Version du reçu ${r.version}${data.demonstration_only?"":" · "+rfMode(r.metadata.original_mode)}</p>
       <p>${escape(r.metadata.requested_change)}</p>
       ${data.queue.filter(q=>q.contributions.includes("admission-"+r.id+"@1")).map(q=>`<p>${escape(q.pin)} · ${escape(rfStates[q.state]||q.state)} ${escape(q.result||"")}</p>`).join("")}
@@ -374,29 +381,43 @@ function rfWorkspace(el, data, seq, state) {
   const can = role => data.roles.includes(role);
   const demo = data.demonstration_only;
   const canTarget = row => row && !row.candidate &&
-    (!row.catalog_prefix || (demo && data.fiscal_feedback && ["scenario","trajectory"].includes(row.kind)));
+    (row.kind!=="reference" || !demo || data.answer_feedback!==false) &&
+    (!row.catalog_prefix || (demo && data.answer_feedback && ["case","reference"].includes(row.kind)));
   const latest = data.receipts.filter((r,i,rows)=> rows.findIndex(other=>other.id===r.id)===i);
   const index = rfCatalog(data);
   const entries = [...index.values()];
+  const variantsByBase = new Map();
+  for (const row of entries) {
+    if (row.kind!=="case" || index.get(row.variant_of)?.kind!=="case") continue;
+    if (!variantsByBase.has(row.variant_of)) variantsByBase.set(row.variant_of,[]);
+    variantsByBase.get(row.variant_of).push(row);
+  }
+  const caseRole = row => row?.kind==="case" ?
+    (index.has(row.variant_of) ? "Variante" : variantsByBase.has(row.pin) ? "Cas de base" : "") : "";
+  const variantsLabel = n => n===1 ? "Voir la variante" : `Voir les ${n} variantes`;
   const registry = entries.filter(r=>r.kind==="typology");
   const kinds = [...new Set(entries.map(r=>r.kind))].sort((a,b)=>
     (rfRecordTypes[a] || a).localeCompare(rfRecordTypes[b] || b,"fr"));
   const sections = {explore:"Explorer",contribute:"Contribuer",follow:"Suivre les demandes"};
   const initial = index.get(state.pin);
-  if (state.family===undefined && initial?.catalog_prefix) {
-    state.family=initial.typology.find(key=>index.get(key)?.dimension==="family") || "";
+  if (state.domain===undefined && initial?.catalog_prefix) {
+    state.domain=initial.typology.find(key=>index.get(key)?.dimension==="domain") || "";
   }
-  if (initial?.kind === "scenario" && initial.has_pair===false) state.includeUnpaired = true;
   const shortName = row => [row.display,row.secondary].filter(Boolean).join(" · ");
   const options = rows => rows.map(r=>rfOpt(r.pin,rfShort(shortName(r),66)+" — "+r.pin)).join("");
   const matchesTaxonomy=(row,pin)=>row.pin===pin || row.typology.includes(pin);
-  const typologyOptions = kind => Object.entries(rfTaxGroups).filter(([dimension])=>!kind || dimension!=="family").map(([dimension,label])=>{
-    const choices = registry.filter(r=>r.dimension===dimension && (kind || (!r.candidate && (demo || !r.catalog_prefix))) && (!kind ||
-      entries.some(row=>row.kind===kind && matchesTaxonomy(row,r.pin))));
-    return choices.length ? `<optgroup label="${escape(label)}">${choices.map(r=>rfOpt(r.pin,r.display)).join("")}</optgroup>` : "";
-  }).join("");
+  const matchesDomain=row=>!state.domain || matchesTaxonomy(row,state.domain);
+  const typologyOptions = kind => {
+    const available = kind ? new Set(entries.filter(row=>row.kind===kind && matchesDomain(row))
+      .flatMap(row=>[row.pin,...row.typology])) : null;
+    return Object.entries(rfTaxGroups).filter(([dimension])=>!available || dimension!=="domain").map(([dimension,label])=>{
+      const choices = registry.filter(r=>r.dimension===dimension &&
+        (available ? available.has(r.pin) : !r.candidate && (demo || !r.catalog_prefix)));
+      return choices.length ? `<optgroup label="${escape(label)}">${choices.map(r=>rfOpt(r.pin,r.display)).join("")}</optgroup>` : "";
+    }).join("");
+  };
   const requests = data.queue.map(q=>rfOpt(q.pin,q.pin+" · "+(q.stale?"Base périmée":(rfStates[q.state]||q.state)))).join("");
-  const proposalKinds = demo ? ["new_source","family","topic","category","problem"] : data.categories;
+  const proposalKinds = demo ? ["new_source","domain","topic","category","problem"] : data.categories.map(rfCategory);
   const natureOptions = (values) => values.map(k=>rfOpt(k,demo && k==="new_source" ? "Source" : rfKinds[k])).join("");
   const proposalOptions = demo ? natureOptions(proposalKinds.slice(0,3)) +
     `<optgroup label="Autres typologies">${natureOptions(proposalKinds.slice(3))}</optgroup>` : natureOptions(proposalKinds);
@@ -406,11 +427,10 @@ function rfWorkspace(el, data, seq, state) {
       <aside class="rf-browser" aria-label="Recherche et liste de fiches">
         <div class="rf-filters">
           <label>Rechercher<input name="search" type="search" placeholder="Titre, contenu ou identifiant"></label>
-          <label>Famille<select name="family"></select></label>
+          <label><span id="rf-domain-label">Domaine</span><select name="domain" aria-labelledby="rf-domain-label"></select></label>
           <label>Affiner par typologie<select name="taxonomy" aria-describedby="rf-tax-hint"></select></label>
           <label id="rf-level-filter">Niveau<select name="level">${rfOpt("","Tous")}${Object.entries(rfLevels).map(([v,label])=>rfOpt(v,label)).join("")}</select></label>
           <p id="rf-tax-hint" class="muted">Sujet, catégorie ou problème</p>
-          <label id="rf-unpaired"><input type="checkbox" name="unpaired"> Inclure les dossiers DF sans paire retenue</label>
           <details id="rf-type-filter">
             <summary>Choisir un type de fiche</summary>
             <label>Type de fiche<select name="kind">${kinds.map(k=>rfOpt(k,rfRecordTypes[k]||k)).join("")}</select></label>
@@ -463,7 +483,7 @@ function rfWorkspace(el, data, seq, state) {
       <label>Demande<select id="rf-request">${requests}</select></label><div id="rf-queue"></div></section>`:""}
     <details${latest.length&&!data.queue.length?" open":""}><summary>État actuel des dépôts (${latest.length})</summary>
     ${!latest.length ? "<p>Aucune proposition visible pour ce compte.</p>" : ""}
-    <form id="rf-qualify"><label>Proposition<select name="receipt">${latest.map(r=>rfOpt(r.id,`#${r.id} v${r.version} · ${rfKinds[r.metadata.category]} · ${rfStates[r.status]}`)).join("")}</select></label>
+    <form id="rf-qualify"><label>Proposition<select name="receipt">${latest.map(r=>rfOpt(r.id,`#${r.id} v${r.version} · ${rfContributionLabel(r.metadata.category)} · ${rfStates[r.status]}`)).join("")}</select></label>
     <div id="rf-receipt-detail"></div>
     <label>Motif du retrait ou de la décision<input name="reason" required></label>
     ${production && can("admission")?`<label>Autorité documentaire<input name="authority"></label><label>Juridiction<input name="jurisdiction"></label>
@@ -473,7 +493,7 @@ function rfWorkspace(el, data, seq, state) {
     <button value="withdraw">Retirer ce dépôt</button></form></details>
     ${!demo&&user.admin?`<form id="rf-mode"><button>Passer en ${production?"Démonstration":"Production"}</button></form>`:""}
     ${production&&can("authorize")?rfDetails("Autoriser une demande manuelle",latest.some(r=>r.status==="admitted")?`<form id="rf-auth">
-    <label>Contribution admise<select name="admitted">${latest.filter(r=>r.status==="admitted").map(r=>rfOpt(r.id,"#"+r.id+" · "+rfKinds[r.metadata.category])).join("")}</select></label>
+    <label>Contribution admise<select name="admitted">${latest.filter(r=>r.status==="admitted").map(r=>rfOpt(r.id,"#"+r.id+" · "+rfContributionLabel(r.metadata.category))).join("")}</select></label>
     <label>Contrat de travail · entrées, opérations, sorties, limites et revue<textarea name="contract" rows="16" required></textarea></label>
     <button>Autoriser la demande</button></form>`:"<p>Il faut d’abord admettre une contribution.</p>"):""}
     ${demo||data.queue.length?"":"<p>Aucune demande manuelle visible pour ce compte.</p>"}</section>`;
@@ -530,7 +550,11 @@ function rfWorkspace(el, data, seq, state) {
       (state.trail.at(-1).view==="follow" ? "← Retour aux demandes" : "← Retour à la fiche précédente") : "← Retour à la liste";
     explorer.classList.toggle("rf-show-detail",state.mobileDetail);
     list.querySelectorAll("[data-rf-record]").forEach(button=>{
-      if (button.dataset.rfRecord===state.pin) button.setAttribute("aria-current","true");
+      if (button.dataset.rfRecord===state.pin) {
+        button.setAttribute("aria-current","true");
+        const group=button.closest(".rf-case-variants");
+        if (group) group.open=true;
+      }
       else button.removeAttribute("aria-current");
     });
   };
@@ -538,9 +562,17 @@ function rfWorkspace(el, data, seq, state) {
     const row=index.get(pin);
     let label = row ? `${rfRecordTypes[row.kind] || "Fiche"} · ${shortName(row)}` : pin;
     if (kind==="passage") label = `Passage ${i+1}${row ? " · "+rfShort(row.label,42) : ""}`;
-    if (kind==="trajectory" && row?.arm) label = rfArmLabels[row.arm];
     return rfLink(pin,label);
   }).join("")}</div>` : "";
+  const caseLineage = entry => {
+    if (!entry || entry.kind!=="case") return "";
+    const base=index.get(entry.variant_of);
+    if (base) return `<div class="rf-notice"><p>Variante de « ${escape(base.display)} »</p>
+      ${rfLink(base.pin,"Voir le cas de base")}</div>`;
+    const variants=variantsByBase.get(entry.pin);
+    return variants ? rfDetails(variantsLabel(variants.length),
+      `<ul class="rf-copy-list">${variants.map(row=>`<li>${rfLink(row.pin,row.display)}</li>`).join("")}</ul>`) : "";
+  };
   const active=()=>seq===renderSequence && el.contains(detail);
   const scopedLinks = entry => (pins,kind) => {
     const prefix=entry?.candidate ? "candidate/" : entry?.catalog_prefix;
@@ -548,27 +580,7 @@ function rfWorkspace(el, data, seq, state) {
   };
   const contributeButton = (entry, label) => canTarget(entry) ?
     `<button type="button" class="primary" data-rf-contribute="${escape(entry.pin)}">${label}</button>` : "";
-  let detailSeq=0, traceSeq=0, renderedPin;
-  async function showTrace(pin) {
-    const panel=$("#rf-trajectory");
-    const button=[...detail.querySelectorAll("[data-rf-arm]")].find(b=>b.dataset.rfArm===pin);
-    if (!panel || !button) return;
-    state.arm=pin;
-    const n=++traceSeq;
-    detail.querySelectorAll("[data-rf-arm]").forEach(b=>b.setAttribute("aria-pressed",String(b===button)));
-    panel.innerHTML='<p role="status">Chargement du raisonnement…</p>';
-    try {
-      const item=await rfRead(pin);
-      if (!active() || n!==traceSeq || !detail.contains(panel)) return;
-      const entry=index.get(pin);
-      panel.innerHTML=rfTraceBody(item,scopedLinks(entry),entry.fiscalTopic)
-        +contributeButton(entry,"Contribuer à ce raisonnement")
-        +rfDetails("Détails techniques du raisonnement",
-          rfSettings([["Variante expérimentale",entry.arm],["Version",rfKey(item.record)]])+rfJSON(item.record));
-    } catch (error) {
-      if (active() && n===traceSeq && detail.contains(panel)) panel.textContent=error.message;
-    }
-  }
+  let detailSeq=0, renderedPin;
   async function inspect(pin, focus=false, scroll=focus, restore=null) {
     showPosition();
     if (renderedPin===pin) {
@@ -582,49 +594,28 @@ function rfWorkspace(el, data, seq, state) {
       : '<p>Aucune fiche ne correspond à la recherche et aux filtres.</p>';
     if (!pin) return;
     try {
-      const selected=index.get(pin);
-      const parent=selected?.kind==="trajectory" && selected.arm ? selected.scenario : null;
-      const entry=parent ? index.get(parent) : selected;
-      const item=entry?.candidate ? {record:entry.candidate,links:[]} : await rfRead(parent || pin);
+      const entry=index.get(pin);
+      const item=entry?.candidate ? {record:entry.candidate,links:[]} : await rfRead(pin);
       if (!active() || n!==detailSeq) return;
       const {record:row,disposition:d}=item;
-      const type=rfRecordTypes[row.kind] || "Fiche";
+      const kind=rfCaseKind(row.kind);
+      const type=rfRecordTypes[kind] || "Fiche";
       const title=entry?.display || type;
-      const subtitle=[entry?.secondary,!entry?.catalog_prefix && rfKey(row),
-        entry?.catalog_prefix && "Consultation interne",d && (d.affectation==="evaluation"?"Réservé à l’évaluation":"Développement")].filter(Boolean).join(" · ");
+      const subtitle=[caseRole(entry),entry?.secondary,kind!=="case" && !entry?.catalog_prefix && rfKey(row),
+        d?.affectation==="evaluation" && "Réservé à l’évaluation"].filter(Boolean).join(" · ");
       const bodyLinks = scopedLinks(entry);
-      const arms=(item.reasoning_trajectories || []).map(k=>entry?.catalog_prefix+k).filter(k=>index.get(k)?.arm);
-      const status=d?.reserves.length ? '<span class="rf-status">Revue ciblée</span>' : "";
+      const answerEntry=item.answer && index.get((entry?.catalog_prefix || "")+rfKey(item.answer));
+      const status=rfCaseKind(row.kind)!=="case" && d?.reserves.length ? '<span class="rf-status">Revue ciblée</span>' : "";
       detail.innerHTML=`<header class="rf-record-header">
         <div>${title!==type ? `<p class="rf-record-type">${escape(type)}</p>` : ""}<h3 tabindex="-1">${escape(title)}</h3>
         <p class="muted rf-record-id">${escape(subtitle)} ${status}</p></div>
-        ${contributeButton(entry,"Contribuer à cette fiche")}</header>
+        ${answerEntry || item.reviewer_access_required ? "" : contributeButton(entry,"Contribuer à cette fiche")}</header>
+        ${caseLineage(entry)}
         ${rfRecordBody(item,bodyLinks,entry?.fiscalTopic)}
-        ${arms.length ? rfSection("Comparer les raisonnements", `<p class="muted">Les deux réponses s’appuient sur les mêmes pièces. Seule la présentation des preuves au solveur change.</p>
-          <div class="rf-arm-options" role="group" aria-label="Raisonnements">${arms.map(k=>`<button type="button" data-rf-arm="${escape(k)}"
-            aria-controls="rf-trajectory" aria-pressed="false">${escape(rfArmLabels[index.get(k).arm])}</button>`).join("")}</div>
-          <div id="rf-trajectory" aria-live="polite"></div>`) : ""}
+        ${answerEntry ? contributeButton(answerEntry,"Donner un avis sur cette réponse") : ""}
         ${item.links.length ? rfDetails(`Versions liées (${item.links.length})`,links(item.links)) : ""}
-        ${rfDetails("Données techniques et droits",rfJSON(row))}`;
-      for (const preview of detail.querySelectorAll("[data-rf-preview]")) {
-        preview.closest("details").ontoggle=async event=>{
-          if (!event.currentTarget.open || preview.dataset.loaded) return;
-          preview.dataset.loaded="true";
-          preview.textContent="Chargement…";
-          try {
-            const result=await rfRead(preview.dataset.rfPreview);
-            if (active() && detail.contains(preview)) preview.innerHTML=result.record.kind==="reference" ?
-              rfReference(result.record,links) : rfReview(result.record,links);
-          } catch (error) {
-            if (active() && detail.contains(preview)) preview.textContent=error.message;
-            delete preview.dataset.loaded;
-          }
-        };
-      }
-      if (arms.length) {
-        await showTrace(arms.includes(state.arm) ? state.arm : parent ? pin : arms[0]);
-        if (!active() || n!==detailSeq) return;
-      }
+        ${rfDetails("Données techniques et droits",
+          (kind==="case" ? rfSettings([["Identifiant de version",rfKey(row)]]) : "")+rfJSON(row))}`;
       if (restore) {
         [...detail.querySelectorAll("details")].forEach((panel,index)=>{ panel.open=restore.open.includes(index); });
       }
@@ -644,19 +635,33 @@ function rfWorkspace(el, data, seq, state) {
   function rowsMatching() {
     const terms=searchTerms(state.search);
     return entries.filter(row=>row.kind===state.kind &&
-      (!state.family || matchesTaxonomy(row,state.family)) &&
+      matchesDomain(row) &&
       (!state.tax || matchesTaxonomy(row,state.tax)) &&
-      (row.kind!=="scenario" || row.has_pair!==false || state.includeUnpaired) &&
-      (row.kind!=="scenario" || !state.level || (row.difficulty_level || "missing")===state.level) && matchesSearch(row,terms));
+      (row.kind!=="case" || !state.level || (row.difficulty_level || "missing")===state.level) && matchesSearch(row,terms));
   }
   function drawList(rows) {
-    const unit=state.kind==="scenario" ? "scénario" : "fiche";
-    $("#rf-result-count").textContent=`${rows.length} ${unit}${rows.length===1?"":"s"}`;
-    list.innerHTML=rows.slice(0,state.limit).map(row=>{
-      const meta=[row.secondary,!row.catalog_prefix && (row.candidate ? rfKey(row.candidate) : row.pin)].filter(Boolean).join(" · ");
-      return `<li><button type="button" class="rf-record-choice" data-rf-record="${escape(row.pin)}">
+    const unit=state.kind==="case" ? "cas pratique" : "fiche";
+    const countLabel=rows.length===1 ? unit : state.kind==="case" ? "cas pratiques" : "fiches";
+    $("#rf-result-count").textContent=`${rows.length} ${countLabel}`;
+    const expanded=new Set([...list.querySelectorAll("details[open]")].map(panel=>panel.dataset.rfCaseBase));
+    const pageRows=rows.slice(0,state.limit);
+    const pagePins=new Set(pageRows.map(row=>row.pin));
+    const choice=row=>{
+      const meta=[caseRole(row),row.secondary,row.kind!=="case" && !row.catalog_prefix &&
+        (row.candidate ? rfKey(row.candidate) : row.pin)].filter(Boolean).join(" · ");
+      return `<button type="button" class="rf-record-choice" data-rf-record="${escape(row.pin)}">
         <strong>${escape(row.display)}</strong>
-        ${meta ? `<span class="rf-list-meta">${escape(meta)}</span>` : ""}</button></li>`;
+        ${meta ? `<span class="rf-list-meta">${escape(meta)}</span>` : ""}</button>`;
+    };
+    list.innerHTML=pageRows.filter(row=>!pagePins.has(row.variant_of)).map(row=>{
+      const variants=(variantsByBase.get(row.pin) || []).filter(child=>pagePins.has(child.pin));
+      if (!variants.length) return `<li>${choice(row)}</li>`;
+      const open=expanded.has(row.pin) || Boolean(state.search.trim()) ||
+        variants.some(child=>child.pin===state.pin);
+      return `<li>${choice(row)}<details class="rf-case-variants" data-rf-case-base="${escape(row.pin)}"${open?" open":""}>
+        <summary>${variantsLabel(variants.length)}</summary>
+        <ul>${variants.map(child=>`<li>${choice(child)}</li>`).join("")}</ul>
+      </details></li>`;
     }).join("");
     $("[data-rf-more]").hidden=rows.length<=state.limit;
     showPosition();
@@ -665,10 +670,11 @@ function rfWorkspace(el, data, seq, state) {
     if (reset) {
       state.trail=[];
       state.mobileDetail=false;
-      state.limit=40;
+      state.limit=rfPageSize;
     }
     const rows=rowsMatching();
-    if (!rows.some(row=>row.pin===state.selected)) state.selected=rows[0]?.pin || "";
+    const pins=new Set(rows.map(row=>row.pin));
+    if (!pins.has(state.selected)) state.selected=rows.find(row=>!pins.has(row.variant_of))?.pin || "";
     if (reset || !state.pin || (!state.trail.length && !rows.some(row=>row.pin===state.pin))) state.pin=state.selected;
     drawList(rows);
     if (!narrow() || state.mobileDetail) inspect(state.pin);
@@ -678,49 +684,42 @@ function rfWorkspace(el, data, seq, state) {
   function showKindFilter() {
     const type=kindInput.value;
     kindFilter.querySelector("summary").textContent="Choisir un type de fiche" +
-      (type && type!=="scenario" ? " · "+(rfRecordTypes[type]||type) : "");
+      (type && type!=="case" ? " · "+(rfRecordTypes[type]||type) : "");
   }
-  const familyInput=$("[name=family]"), unpairedInput=$("[name=unpaired]");
-  familyInput.innerHTML=rfOpt("","Toutes")+registry.filter(row=>row.dimension==="family"&&!row.candidate &&
-    entries.some(entry=>entry.kind==="scenario" && matchesTaxonomy(entry,row.pin)))
+  const domainInput=$("[name=domain]");
+  domainInput.innerHTML=rfOpt("","Toutes")+registry.filter(row=>row.dimension==="domain"&&!row.candidate &&
+    entries.some(entry=>entry.kind==="case" && matchesTaxonomy(entry,row.pin)))
     .map(row=>rfOpt(row.pin,row.display)).join("");
-  familyInput.value=state.family || "";
-  unpairedInput.checked=Boolean(state.includeUnpaired);
-  function refreshTaxonomy(kind, selected) {
-    taxInput.innerHTML=rfOpt("","Tous")+typologyOptions(kind);
+  domainInput.value=state.domain || "";
+  function refreshTaxonomy(selected) {
+    taxInput.innerHTML=rfOpt("","Tous")+typologyOptions(state.kind);
     taxInput.value=selected;
     if (taxInput.selectedIndex===-1) taxInput.value="";
   }
   kindInput.value=kinds.includes(state.kind)?state.kind:kinds[0];
-  kindFilter.open=Boolean(kindInput.value && kindInput.value!=="scenario");
+  kindFilter.open=Boolean(kindInput.value && kindInput.value!=="case");
   showKindFilter();
   const levelInput=$("[name=level]");
   levelInput.value=state.level || "";
-  $("#rf-level-filter").hidden=kindInput.value!=="scenario";
-  const hasUnpaired=entries.some(row=>row.kind==="scenario" && row.has_pair===false);
-  $("#rf-unpaired").hidden=kindInput.value!=="scenario" || !hasUnpaired;
-  refreshTaxonomy(kindInput.value,state.tax);
+  $("#rf-level-filter").hidden=kindInput.value!=="case";
   state.kind=kindInput.value;
+  state.domain=domainInput.value;
+  refreshTaxonomy(state.tax);
   state.tax=taxInput.value;
   searchInput.value=state.search;
   function updateFilters() {
-    if (state.kind!==kindInput.value) {
-      const keep=kindInput.value==="scenario" ||
-        entries.some(row=>row.kind===kindInput.value && matchesTaxonomy(row,state.tax));
-      refreshTaxonomy(kindInput.value,keep?state.tax:"");
-    }
+    const scopeChanged=state.kind!==kindInput.value || state.domain!==domainInput.value;
     state.kind=kindInput.value;
     showKindFilter();
-    state.family=familyInput.value;
+    state.domain=domainInput.value;
+    if (scopeChanged) refreshTaxonomy(taxInput.value);
     state.tax=taxInput.value;
     state.search=searchInput.value;
     state.level=levelInput.value;
-    state.includeUnpaired=unpairedInput.checked;
-    $("#rf-level-filter").hidden=state.kind!=="scenario";
-    $("#rf-unpaired").hidden=state.kind!=="scenario" || !hasUnpaired;
+    $("#rf-level-filter").hidden=state.kind!=="case";
     filter(true);
   }
-  kindInput.onchange=familyInput.onchange=taxInput.onchange=levelInput.onchange=unpairedInput.onchange=searchInput.oninput=updateFilters;
+  kindInput.onchange=domainInput.onchange=taxInput.onchange=levelInput.onchange=searchInput.oninput=updateFilters;
   const sourceForm=$("#rf-submit"), fields=sourceForm.elements;
   const targets=fields.targets, targetSearch=$("#rf-target-search"), targetNote=$("#rf-target-note");
   const depositFields=()=>rfDepositFields[fields.category.value] || {};
@@ -803,11 +802,8 @@ function rfWorkspace(el, data, seq, state) {
   el.onclick=event=>{
     const button=event.target.closest("button");
     if (!button) return;
-    if (button.hasAttribute("data-rf-arm")) {
-      showTrace(button.dataset.rfArm);
-    } else if (button.hasAttribute("data-rf-record")) {
+    if (button.hasAttribute("data-rf-record")) {
       state.pin=state.selected=button.dataset.rfRecord;
-      state.arm="";
       state.trail=[];
       state.mobileDetail=true;
       inspect(state.pin,true,narrow() || explorer.getBoundingClientRect().top<0);
@@ -815,9 +811,8 @@ function rfWorkspace(el, data, seq, state) {
       const pin=button.dataset.rfPin;
       if (state.view==="explore" && pin===state.pin) return;
       const open=[...detail.querySelectorAll("details")].flatMap((panel,index)=>panel.open?[index]:[]);
-      state.trail.push({pin:state.pin,arm:state.arm,view:state.view,mobile:state.mobileDetail,open,link:pin});
+      state.trail.push({pin:state.pin,view:state.view,mobile:state.mobileDetail,open,link:pin});
       state.pin=pin;
-      state.arm="";
       state.mobileDetail=true;
       setView("explore");
       inspect(pin,true);
@@ -825,7 +820,6 @@ function rfWorkspace(el, data, seq, state) {
       const parent=state.trail.pop();
       if (parent) {
         state.pin=parent.pin;
-        state.arm=parent.arm;
         state.mobileDetail=parent.mobile;
         setView(parent.view,parent.view!=="explore");
         inspect(state.pin,parent.view==="explore",parent.view==="explore",parent.view==="explore"?parent:null);
@@ -835,10 +829,14 @@ function rfWorkspace(el, data, seq, state) {
         [...list.querySelectorAll("[data-rf-record]")].find(row=>row.dataset.rfRecord===state.selected)?.focus();
       }
     } else if (button.hasAttribute("data-rf-more")) {
-      const next=state.limit;
-      state.limit+=40;
-      drawList(rowsMatching());
-      list.querySelectorAll("[data-rf-record]")[next]?.focus();
+      const rows=rowsMatching();
+      const next=rows[state.limit]?.pin;
+      state.limit+=rfPageSize;
+      drawList(rows);
+      const choice=[...list.querySelectorAll("[data-rf-record]")].find(entry=>entry.dataset.rfRecord===next);
+      const group=choice?.closest(".rf-case-variants");
+      if (group) group.open=true;
+      choice?.focus();
     } else if (button.hasAttribute("data-rf-step")) {
       const anchor=[...detail.querySelectorAll("[data-rf-step-anchor]")].find(step=>step.dataset.rfStepAnchor===button.dataset.rfStep);
       anchor?.querySelector("h5")?.focus();
@@ -860,12 +858,12 @@ function rfWorkspace(el, data, seq, state) {
       if (!canTarget(row)) return;
       contributionOrigin={trigger:button,scroll:window.scrollY};
       returnButton.hidden=false;
-      const category=({scenario:"scenario_correction",reference:"scenario_correction",trajectory:"trajectory_correction",
+      const category=({case:"case_correction",reference:"case_correction",trajectory:"trajectory_correction",
         model:"knowledge_correction",knowledge:"knowledge_correction",vocabulary:"knowledge_correction",source:"revised_source"})[row.kind] || "positive_review";
       if (demo) {
         contextTarget=row.pin;
         fields.category.innerHTML=row.kind==="source" ? rfOpt(category,rfKinds[category]) :
-          rfOpt("positive_review","Donner un avis")+rfOpt(category==="positive_review"?"negative_review":category,"Signaler un point à corriger");
+          rfOpt("positive_review","Avis favorable")+rfOpt(row.kind==="reference" || category==="positive_review"?"negative_review":category,"Signaler un point à corriger");
       }
       fields.category.value=demo && row.kind!=="source" ? "positive_review" : category;
       updateDeposit([row.pin]);
@@ -873,7 +871,10 @@ function rfWorkspace(el, data, seq, state) {
     }
   };
   setView(state.view);
-  filter();
+  if (state.pin && state.mobileDetail && !initial) {
+    drawList(rowsMatching());
+    detail.textContent="Version introuvable.";
+  } else filter();
   async function fileData(file, source) {
     if (!file.size||file.size>15*1024*1024) throw new Error("Taille de fichier invalide.");
     const encoded=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result.split(",")[1]);r.onerror=reject;r.readAsDataURL(file);});
@@ -881,6 +882,7 @@ function rfWorkspace(el, data, seq, state) {
   }
   handle(sourceForm, async f=>{
     const payload=Object.fromEntries(["category","requested_change","rationale","sensitivity","rights_status"].map(k=>[k,f.get(k)]));
+    payload.category=rfStoredCategory(payload.category);
     if (f.has("rights_basis")) payload.rights_basis=f.get("rights_basis");
     payload.targets=f.getAll("targets"); payload.typology=f.getAll("typology");
     if (depositFields().document) {
@@ -898,6 +900,8 @@ function rfWorkspace(el, data, seq, state) {
       <strong>${escape(rfStates[r.status]||r.status)}</strong>
       <p>${escape(r.metadata.requested_change)}</p>
       ${r.metadata.targets?.length ? `<p>Version visée · ${escape(r.metadata.targets.map(pin=>rfUnprefixed(index.get(pin) || {pin})).join(" · "))}</p>` : ""}
+      ${Object.values({...r.metadata.answer_versions,...r.metadata.published_links}).map(link=>
+        rfSettings([["Lot",link.lot],["SHA-256",link.sha256]])).join("")}
       ${r.metadata.source?.title ? `<p>Source · ${escape(r.metadata.source.title)}</p>` : ""}
       ${r.metadata.source?.filename ? `<a href="/api/foundry/documents/${r.id}" download>Pièce jointe · ${escape(r.metadata.source.filename)}</a>` : ""}
       </div>` : "";
@@ -988,11 +992,11 @@ function render() {
   const seq=++renderSequence;
   if (view==="faq") return;
   if (view==="history") return renderFoundry(seq,"history");
-  const scenario=params.get("scenario");
-  const pin=scenario && /^df-\d+[a-z]@\d+$/.test(scenario) ? "fiscal/"+scenario : scenario || "";
+  const caseKey=params.get("case") || params.get("scenario");
+  const pin=caseKey && /^df-\d+[a-z]@\d+$/.test(caseKey) ? "fiscal/"+caseKey : caseKey || "";
   renderFoundry(seq,"foundry",{
-    view,kind:"scenario",search:"",tax:"",selected:pin,pin,mobileDetail:Boolean(pin),
-    limit:40,trail:[],request:"",receipt:params.get("depot") || ""
+    view,kind:"case",search:"",tax:"",selected:pin,pin,mobileDetail:Boolean(pin),
+    limit:rfPageSize,trail:[],request:"",receipt:params.get("depot") || ""
   });
 }
 

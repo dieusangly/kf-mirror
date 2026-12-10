@@ -251,8 +251,6 @@ dialog .section-header { margin: 0; }
 #rf-content .rf-filters label { font-size: .9rem; }
 #rf-content #rf-type-filter { margin: 0; }
 #rf-content #rf-type-filter[open] > summary { margin-bottom: .5rem; }
-#rf-content #rf-unpaired { grid-template-columns: auto 1fr; align-items: center; gap: .5rem; }
-#rf-content #rf-unpaired input { width: auto; min-height: 0; margin: 0; padding: 0; }
 #rf-content #rf-tax-hint { font-size: .84rem; margin: -.35rem 0 0; }
 #rf-content .rf-count { margin: .65rem 1.1rem .35rem; color: var(--muted); font-size: .85rem; }
 #rf-content #rf-record-list { list-style: none; padding: 0; margin: 0; max-height: min(60vh, 37rem); overflow-y: auto; }
@@ -262,6 +260,10 @@ dialog .section-header { margin: 0; }
 #rf-content .rf-record-choice[aria-current] { border-left-color: var(--accent); background: var(--selected); }
 #rf-content .rf-record-choice:focus-visible { outline-offset: -3px; }
 #rf-content .rf-list-meta { font-size: .8rem; color: var(--muted); font-weight: 400; }
+#rf-content #rf-record-list .rf-case-variants { margin: 0 .75rem .45rem 1rem; padding: 0; border: 0; }
+#rf-content .rf-case-variants > summary { color: var(--accent); font-size: .84rem; padding: .25rem 0; }
+#rf-content .rf-case-variants > ul { list-style: none; margin: .2rem 0 0 .3rem; padding-left: .55rem;
+  border-left: 1px solid var(--line); }
 #rf-content [data-rf-more] { width: calc(100% - 2.2rem); margin: .8rem 1.1rem; }
 #rf-content .rf-inspector { min-width: 0; padding: clamp(1.1rem, 2.5vw, 2rem); }
 #rf-content .rf-record-header { display: flex; flex-wrap: wrap; gap: .8rem 1.1rem; justify-content: space-between;
@@ -289,10 +291,6 @@ dialog .section-header { margin: 0; }
 #rf-content .rf-meta dd { margin: 0; }
 #rf-content .rf-notice { margin: .75rem 0 1.2rem; padding: .75rem 1rem; border-left: 3px solid var(--accent); background: var(--selected); }
 #rf-content .rf-links { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .6rem; }
-#rf-content .rf-arm-options { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: .75rem; }
-#rf-content .rf-arm-options button { flex: 1 1 12rem; text-align: left; }
-#rf-content .rf-arm-options button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: var(--selected); }
-#rf-content #rf-trajectory [data-rf-contribute] { margin-block: .75rem; }
 #rf-content .rf-link { padding: .15rem .25rem; min-height: 2rem; font-size: .9rem; color: var(--accent);
   background: transparent; border: 1px solid transparent; text-align: left; text-decoration: underline; text-underline-offset: .15em; }
 #rf-content .rf-link:hover { background: var(--selected); border-color: var(--line); }

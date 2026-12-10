@@ -10,6 +10,8 @@ These folders hold local pipeline runs, reasoning evaluations, application data 
 | `aml-cft-reasoning-pilot/` | Pilot datasets, engine setup, formalized rules, reasoning results and reviews for the synthetic and source-backed cases. |
 | `aml-cft-reasoning-assistant/` | Cached embeddings for the assistant’s scenario search. |
 | `aml-cft-reasoning-assistant-evaluation/` | Bilingual evaluation questions and reference answers, live assistant responses, review findings and scores. |
+| `reasoning-foundry/tax-law/` | Versioned Tax Law source, case, review and evaluation artifacts. See the [artifact index](reasoning-foundry/tax-law/README.md) and [active handoff](../doc/tax-law-training-development-plan.md#active-next-session-handoff). |
+| `archive/reasoning-foundry/` | Historical Foundry runs, including the accepted Tax Law case release still used by the app. |
 | `contributions/` | The contributor app’s local SQLite database for accounts and contributions. |
 | `db/` | PostgreSQL backup dumps from before and after the document database rebuild. |
 | `cache/` | Cached PDF source-verification results. |

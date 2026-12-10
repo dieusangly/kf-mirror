@@ -9,6 +9,7 @@
 | Compare document processing and retrieval | [Structuring benchmarks and quality gates](benchmarks.md), [retrieval results on 123 unreviewed questions](retrieval-evaluation-123q-20261103.md), [survey of approaches](state-of-the-art.md) |
 | Work with reasoning cases | [Pilot procedure and accepted datasets](aml-cft-reasoning-pilot.md), [beneficial ownership batch](aml-cft-bo-batch-handoff.md), [KYC batch](aml-cft-kyc-batch-handoff.md) |
 | Run or evaluate an application | [Unified assistant](aml-cft-reasoning-assistant.md) with [direct document search](aml-cft-pipeline.md#8-run-the-document-assistant), [reasoning assistant evaluation and final review](aml-cft-reasoning-assistant-evaluation.md), [Corpus LCB-FT](../apps/contributors/README.md) and [Reasoning Foundry](../apps/reasoning_foundry/README.md) |
+| Prepare the Tax Law dataset | [Development plan and next T3 assignment](tax-law-training-development-plan.md#active-next-session-handoff) |
 | Verify the Chrysalide open-data inventory | [Source checks and expected report](verification-inventaire-open-data.md) |
 
 ## How the document pipeline works

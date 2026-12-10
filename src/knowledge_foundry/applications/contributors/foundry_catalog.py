@@ -19,7 +19,7 @@ def read_typology_candidates(root=REPOSITORY_ROOT):
     return rows
 
 
-def read_catalog(root=REPOSITORY_ROOT):
+def _catalog_files(root):
     runs = root / "artifacts/reasoning-foundry"
     verified = runs / CANDIDATE
 
@@ -40,6 +40,15 @@ def read_catalog(root=REPOSITORY_ROOT):
         path = checked(folder / file, manifests[folder]["fichiers"][file])
         return path.read_bytes()
 
+    return load
+
+
+def read_b3_case_lineage(root=REPOSITORY_ROOT):
+    return json.loads(_catalog_files(root)("dossiers", "lignees.json"))
+
+
+def read_catalog(root=REPOSITORY_ROOT):
+    load = _catalog_files(root)
     rows = []
     for stage, names in (
         ("decouverte", ["modele"]),
@@ -49,7 +58,14 @@ def read_catalog(root=REPOSITORY_ROOT):
     ):
         for name in names:
             rows.extend(json.loads(load(stage, name + ".json")))
+    # B5 dispositions link to the answers selected at B3. Check that the review
+    # workspace still uses those exact versions, including corrected references.
+    selected = json.loads(load("dossiers", "references-revues.json"))
     dispositions = json.loads(load("verification", "dispositions.json"))
+    if {(d["scenario"], d["reference"], d["revue"]) for d in dispositions} != {
+        (r["scenario"], r["reference"], r["revue"]) for r in selected if r["decision"] == "accepted"
+    }:
+        raise ValueError("Le catalogue ne correspond pas à la sélection relue B3.")
     observations = {}
     for d in dispositions:
         name = "dossiers/" + d["scenario"].split("@")[0] + "/evenements.jsonl"
