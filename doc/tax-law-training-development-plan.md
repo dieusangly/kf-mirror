@@ -17,19 +17,27 @@ This plan records the scope, acceptance gates and next assignment. Keep detailed
 | T1 — Scope, sources and shared contracts | Accepted | [Scope and replay](#t1-gate). Internal engineering and review only |
 | T2 — Initial and expanded discovery | Accepted | [42 documentary tasks and six expert referrals](#expanded-t2-gate) |
 | T3 — Cases, answers and reviewed reasoning | Accepted | [Complete cases and independent decisions](#t3-complete-gate). 18 training-group cases and five development-group cases. |
-| T4 — Training-data qualification and export | Not started for this edition | Requires exact-version rights, expert decisions where applicable, and release authorization |
+| T4 — Training-data qualification and export | Not started | [Awaiting owner launch](#active-next-session-handoff) |
 | T5 — Qwen SFT and evaluation | Not started | Requires a qualified dataset, frozen benchmark and authorized compute |
 
 The table shows the active work. Historical run identifiers and decisions stay with their artifacts. Documentary acceptance is not expert approval, training eligibility, permission to spend or publication authorization.
 
 ### Active next-session handoff
 
-**Owner next action.** Signed-in users of the local Foundry can open complete cases and deposit opinions on specific answer versions. T4 requires a separate owner launch. [Published edition](../artifacts/reasoning-foundry/tax-law/20261210-t3-cases-001/README.md) · [Foundry guide](../apps/reasoning_foundry/README.md)
+**Owner next action.** Launch a separate T4 qualification session with the prompt below. The accepted T3 edition is the input for qualification. Training release requires independent clearance and an authorized Production decision. [Accepted edition](../artifacts/reasoning-foundry/tax-law/20261210-t3-cases-001/README.md) · [T4 specification](#t4--training-data-qualification-and-export)
 
-**Read-only T3 inspection prompt** (recommended model GPT-6.2 Astra / High).
+**Model** GPT-6.2 Sol / High. **Independent release reviewer** GPT-6.2 Astra / High.
 
 ```text
-Read doc/tax-law-training-development-plan.md and inspect 20261210-t3-cases-001. Report the T3 gate and exact reviewed versions from the local edition. Stop at T3 with zero paid usage.
+Read the applicable AGENTS.md instructions and doc/tax-law-training-development-plan.md. Execute T4 only under Section 6, with zero paid usage.
+
+Use the accepted edition at artifacts/reasoning-foundry/tax-law/20261210-t3-cases-001/. Verify its manifest against the SHA-256 recorded in gate.json and qualify the exact case, answer and explanation versions. Preserve the frozen groups for the 18 training-group and five development-group cases. Exclude development material from training and keep the nine sealed evaluation cases and their answers off worker inputs and out of exports.
+
+Check exact-version source and provider rights for the intended student and derivatives, expert decisions where required, split isolation, duplicates, dependencies, and the projection, masking and length checks in Section 5.3. Carry forward the six T2 expert referrals where they affect eligibility. Record missing evidence and affected versions in the eligibility ledger.
+
+Write a new T4 run with the ledger, exact-version manifest, coverage counts and gate result. Keep the training refusal safeguard in place unless an eligible release passes its replacement checks. Export only with independent release clearance and an authorized Production decision. If clearance is incomplete, report the holds and withhold the export. Zero eligible rows is a valid result.
+
+Stop at the T4 gate. Do not start T5, train, provision compute, deploy or publish.
 ```
 
 ### Consumed T3 owner assignment
