@@ -6,35 +6,33 @@ Depuis la racine du dépôt, lancez l’[app Reasoning Foundry](http://127.0.0.1
 .venv/bin/python apps/reasoning_foundry/app.py
 ```
 
-[Corpus LCB-FT](../contributors/README.md) reste une app indépendante sur le port 8503.
-Les deux apps peuvent utiliser les mêmes comptes SQLite locaux, mais chacune ne sert
-que ses cas pratiques, sources, pièces jointes, contributions et historiques.
-Les sessions sont distinctes. `--store` et `--port` permettent de choisir une autre
-base ou un autre port.
+Foundry utilise `artifacts/reasoning-foundry/tax-law/foundry.sqlite3` pour les
+comptes, les habilitations et les avis, et charge le catalogue depuis l’édition
+fiscale épinglée. La connexion est obligatoire. Sur une base neuve, créez
+d’abord un compte local. Les options `--store` et `--port` permettent de
+choisir une autre base ou un autre port.
 
 ## Compte local
 
-Si le compte existe déjà, ne le recréez pas. Accordez `internal` pour consulter et
-contribuer. Pour lire les réponses fiscales et déposer un avis sur une réponse, ajoutez
-`expert` ou `independent_reviewer` selon le mandat.
+Dans l’interface locale, tout compte connecté peut consulter les fiches
+complètes, proposer des sources ou des typologies et déposer un avis sur une
+réponse. Utilisez votre compte existant ou créez-en un avec cette commande.
 
 ```sh
 .venv/bin/python apps/reasoning_foundry/app.py --create-user expert@example.invalid --name "Expert"
-.venv/bin/python apps/reasoning_foundry/app.py --foundry-role expert@example.invalid internal
-.venv/bin/python apps/reasoning_foundry/app.py --foundry-role expert@example.invalid expert
 ```
 
 ## Démonstration
 
-Explorer présente **44 cas pratiques** avec les lots installés. Les 21 fiches KYC, BO et KYC + BO utilisent la réponse B3 retenue pour chaque cas, y compris les six réponses corrigées. Les 23 fiches de droit fiscal utilisent les réponses T3 de la version cumulative `expansion`. Les cinq dossiers consultables du pilote y figurent déjà. Les neuf cas fiscaux scellés restent dans le lot d’évaluation hors application. [Sélection B3](../../artifacts/reasoning-foundry/20261129-dossiers-001/references-revues.json) · [Catalogue T3](../../artifacts/archive/reasoning-foundry/20261207-t3-001/README.md)
+Explorer présente les **23 cas de droit fiscal** et leurs versions relues du
+lot `20261210-t3-cases-001`. Les neuf cas fiscaux scellés restent dans le lot
+d’évaluation hors application. [Catalogue T3](../../artifacts/reasoning-foundry/tax-law/20261210-t3-cases-001/README.md)
 
-1. Dans **Explorer**, sélectionnez un domaine. **Affiner par typologie** propose ses sujets, catégories et problèmes. Ouvrez par exemple le [cas KYC](http://127.0.0.1:8505/?case=d-773ef9c92aad%401), le [cas BO](http://127.0.0.1:8505/?case=d-69cbf3c26a42%401) ou le [cas fiscal du teneur de compte](http://127.0.0.1:8505/?case=df-01a%401).
-2. Lisez la question, les faits et les sources. **Réponse** reprend les conclusions rédigées avec le cas et retenues après relecture. **Raisonnement** reprend les constats, les informations manquantes, les alternatives et les passages cités. **Provenance et relecture** identifie le lot, la réponse versionnée et la décision documentaire.
-3. Depuis la réponse, choisissez **Donner un avis sur cette réponse**. **Revenir à la fiche** abandonne le brouillon. **Enregistrer le dépôt** crée un reçu sur la version exacte. **Suivre les demandes** affiche son état courant et **Historique** conserve les événements datés. L’onglet **Contribuer** accepte aussi les propositions de sources et de typologies.
+1. Dans **Explorer**, utilisez **Affiner par typologie** pour filtrer les sujets, catégories et problèmes. Ouvrez par exemple le [cas fiscal du teneur de compte](http://127.0.0.1:8505/?case=df-01a%401).
+2. Lisez la question, les faits et les sources. **Réponse** donne les conclusions retenues. Ouvrez **Raisonnement** pour suivre les liens par étape, et **Justification de la réponse** pour lire les justifications, les informations manquantes et les alternatives. **Provenance et relecture** identifie le lot, les versions et le motif de la décision documentaire.
+3. En haut de la fiche, choisissez **Donner un avis sur ce cas**. **Revenir à la fiche** abandonne le brouillon. **Enregistrer le dépôt** crée un reçu lié à la version exacte de la réponse affichée. **Suivre les demandes** affiche son état courant et **Historique** conserve les événements datés. L’onglet **Contribuer** accepte aussi les propositions de sources et de typologies.
 
 La relecture documentaire, l’avis d’un expert et l’autorisation d’entraînement sont trois décisions distinctes. Un dépôt conserve l’avis sans déclencher de traitement. Les versions actuelles ont un usage d’ingénierie et de revue internes.
-
-La prochaine édition T3 conserve les 23 cas fiscaux consultables et leurs réponses. Elle ajoute les étapes, les liens vers les étapes précédentes et les passages qui les étayent, puis fait relire le tout avant affichage. La qualification du dataset reste séparée. [Plan et passation fiscale](../../doc/tax-law-training-development-plan.md#active-next-session-handoff)
 
 ## Domaines, cas de base et variantes
 
@@ -48,17 +46,23 @@ contient les identifiants de domaines, `variant_of` désigne la version du cas d
 base ou vaut `null`, et `group` conserve le groupe de partition. Le bloc `origin`
 fixe le lot, la version et l’empreinte du contenu relu. Le catalogue ne recopie
 pas les réponses. Les contrats et lots rf-2 conservent leurs champs `family`
-et `scenario` pour la compatibilité. Les anciens liens `?scenario=…` restent valides.
+et `scenario` pour la compatibilité. Les fiches fiscales acceptent aussi les liens `?scenario=…`.
 
-Pour reproduire le catalogue des cas consultables à partir des lots locaux :
+Pour reproduire le catalogue des cas consultables à partir de l’édition locale :
 
 ```sh
 .venv/bin/python -B scripts/export_foundry_case_catalog.py > /tmp/foundry-case-catalog.json
 ```
 
-Un prochain lot fiscal peut épingler son `case-catalog.json` au même format dans
-son manifeste. Foundry le vérifie contre les versions de consultation avant de
+Le manifeste fiscal épingle son `case-catalog.json` au même format. Foundry le vérifie contre les versions de consultation avant de
 lire les variantes. Le catalogue de consultation n’est pas un export d’entraînement.
+
+Le test de démarrage et d’habilitation installe une édition dans un répertoire
+temporaire sans historique.
+
+```sh
+PYTHONPATH=src:tests .venv/bin/python -B -m pytest -q tests/reasoning_foundry/test_published_catalog.py
+```
 
 ## Atelier d’administration sur une copie temporaire
 
@@ -72,7 +76,7 @@ from contextlib import closing
 import sqlite3
 import sys
 
-with closing(sqlite3.connect("file:artifacts/contributions/contributions.sqlite3?mode=ro", uri=True)) as source, \
+with closing(sqlite3.connect("file:artifacts/reasoning-foundry/tax-law/foundry.sqlite3?mode=ro", uri=True)) as source, \
      closing(sqlite3.connect(sys.argv[1])) as target:
     source.backup(target)
 PY
@@ -80,8 +84,8 @@ PY
 ```
 
 Utilisez un compte administrateur existant sur la copie ou créez-en un avec
-`--create-user`, `--name` et `--admin`. Pour un compte nominatif, ajoutez les
-habilitations nécessaires avec `--foundry-role`. Les habilitations spécialisées
+`--create-user`, `--name` et `--admin`. Pour un compte nominatif, ajoutez
+`internal` et les habilitations nécessaires avec `--foundry-role`. Les habilitations spécialisées
 sont `admission`, `authorize`, `operator`, `owner` et `release`. Le serveur
 vérifie les droits à chaque action. Une source URL attend une copie locale de
 la même édition avant admission.

@@ -113,8 +113,9 @@ class StoredSession(ContractSession):
 
 
 class FoundryStore:
-    def __init__(self, path, rows, base, originals):
+    def __init__(self, path, rows, base, originals, *, account_access=False):
         self.path = path
+        self.account_access = account_access
         self.scratch = TemporaryDirectory(prefix="contributors-originals-")
         self.originals = Path(self.scratch.name)
         for row in rows:
@@ -159,7 +160,16 @@ class FoundryStore:
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(content)
 
+    @staticmethod
+    def _account_exists(db, user):
+        if not user or type(user.get("id")) is not int:
+            return False
+        return db.execute("SELECT 1 FROM users WHERE id=?", (user["id"],)).fetchone() is not None
+
     def permitted(self, user):
+        if self.account_access:
+            with closing(connect(self.path)) as db:
+                return self._account_exists(db, user)
         if user["admin"]:
             return True
         with closing(connect(self.path)) as db:
@@ -175,6 +185,10 @@ class FoundryStore:
             db.row_factory = sqlite3.Row
             db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
             session = self.seed.restore(db)
+            if self.account_access and self._account_exists(db, user):
+                grants = session._grants.setdefault(str(user["id"]), [])
+                if "internal" not in grants:
+                    grants.append("internal")
             session._actor(user, "internal")
             # A second server may have admitted an original since this process started.
             for (name,) in db.execute("SELECT path FROM rf_originals"):

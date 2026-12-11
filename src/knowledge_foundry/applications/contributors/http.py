@@ -253,8 +253,10 @@ def main(surface='corpus'):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     is_foundry = surface == 'foundry'
     parser.add_argument('--port', type=int, default=8505 if is_foundry else 8503)
-    parser.add_argument('--store', type=Path,
-                        default=ROOT / 'artifacts' / 'contributions' / 'contributions.sqlite3')
+    artifacts = ROOT / 'artifacts'
+    store = (artifacts / 'reasoning-foundry' / 'tax-law' / 'foundry.sqlite3' if is_foundry
+             else artifacts / 'db' / 'contributions.sqlite3')
+    parser.add_argument('--store', type=Path, default=store)
     parser.add_argument('--public-origin', type=public_origin)
     parser.add_argument('--create-user', metavar='EMAIL')
     parser.add_argument('--name', help='Nom affiché dans l’historique pour le compte créé.')
@@ -312,7 +314,8 @@ def main(surface='corpus'):
             server.foundry = Foundry(args.store, rows, base, ROOT / 'examples/reasoning-foundry', fixture=True)
         else:
             from .published_catalog import installed_foundry
-            server.foundry = installed_foundry(ROOT, args.store, args.public_origin)
+            server.foundry = installed_foundry(ROOT, args.store, args.public_origin,
+                                               account_access=server.demonstration)
         origin = args.public_origin or f'http://127.0.0.1:{server.server_port}'
         label = 'Reasoning Foundry' if is_foundry else 'Corpus LCB-FT'
         print(f'{label} · {origin}', flush=True)

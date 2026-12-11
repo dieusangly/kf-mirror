@@ -41,7 +41,7 @@ Pour le pilote partagé, **le serveur Python et le fichier SQLite résident
 sur le même serveur**. SQLite est un fichier utilisé par l’application. Il
 contient les comptes, les dépôts, les avis et les propositions. En local,
 l’application utilise par défaut
-`artifacts/contributions/contributions.sqlite3`. L’option `--port` change le
+`artifacts/db/contributions.sqlite3`. L’option `--port` change le
 port d’écoute.
 
 Le serveur HTTP actuel convient aux essais et au pilote à accès restreint.
@@ -58,4 +58,4 @@ Le partage peut démarrer avec les dépôts au statut **Enregistré · traitemen
 non lancé**. L’ingestion des URL, la structuration, la génération et l’évaluation
 restent gérées par le [pipeline existant](../../doc/aml-cft-pipeline.md).
 
-Pour explorer les raisonnements versionnés KYC, BO et DF, utilisez l’[app Reasoning Foundry](../reasoning_foundry/README.md). Ses données et routes ne sont pas exposées par Corpus LCB-FT.
+La consultation des cas de droit fiscal se fait dans l’application distincte [Reasoning Foundry](../reasoning_foundry/README.md).

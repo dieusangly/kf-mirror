@@ -2,7 +2,7 @@
 
 **Revision:** 10 December 2026
 
-**Status:** The existing cases and answers are accepted for documentary review. The next T3 edition is ready for an owner launch. Training remains blocked until qualification and authorization.
+**Status:** T3 is accepted for authorized documentary review of all 23 nonsealed cases, answers and explanations. [Acceptance receipt](../artifacts/reasoning-foundry/tax-law/20261210-t3-cases-001/gate.json)
 
 **Audience:** project owner, Codex sessions, Tax Law experts.
 
@@ -16,7 +16,7 @@ This plan records the scope, acceptance gates and next assignment. Keep detailed
 | --- | --- | --- |
 | T1 — Scope, sources and shared contracts | Accepted | [Scope and replay](#t1-gate). Internal engineering and review only |
 | T2 — Initial and expanded discovery | Accepted | [42 documentary tasks and six expert referrals](#expanded-t2-gate) |
-| T3 — Cases, answers and reviewed reasoning | Ready to launch | Assemble and review the next edition of all 23 nonsealed cases using the [accepted source release](#t3-gate). Keep the nine sealed cases unchanged. |
+| T3 — Cases, answers and reviewed reasoning | Accepted | [Complete cases and independent decisions](#t3-complete-gate). 18 training-group cases and five development-group cases. |
 | T4 — Training-data qualification and export | Not started for this edition | Requires exact-version rights, expert decisions where applicable, and release authorization |
 | T5 — Qwen SFT and evaluation | Not started | Requires a qualified dataset, frozen benchmark and authorized compute |
 
@@ -24,9 +24,15 @@ The table shows the active work. Historical run identifiers and decisions stay w
 
 ### Active next-session handoff
 
-**Recommended Codex model:** GPT-6.2 Astra / High. Record the model and effort actually used.
+**Owner next action.** Signed-in users of the local Foundry can open complete cases and deposit opinions on specific answer versions. T4 requires a separate owner launch. [Published edition](../artifacts/reasoning-foundry/tax-law/20261210-t3-cases-001/README.md) · [Foundry guide](../apps/reasoning_foundry/README.md)
 
-**Owner next action.** Start a new Codex session with the assignment below. Expert opinions on the answers already in Foundry can be collected in parallel. [Artifact index](../artifacts/reasoning-foundry/tax-law/README.md) · [Reasoning Foundry guide](../apps/reasoning_foundry/README.md)
+**Read-only T3 inspection prompt** (recommended model GPT-6.2 Astra / High).
+
+```text
+Read doc/tax-law-training-development-plan.md and inspect 20261210-t3-cases-001. Report the T3 gate and exact reviewed versions from the local edition. Stop at T3 with zero paid usage.
+```
+
+### Consumed T3 owner assignment
 
 ```text
 Read the applicable AGENTS.md instructions and doc/tax-law-training-development-plan.md. Execute T3 only, as specified in Section 6. Use the accepted `expansion` review release in `artifacts/archive/reasoning-foundry/20261207-t3-001/` and the pinned mod-fiscal-documentaire@3 model.
@@ -36,6 +42,10 @@ Cover all 23 nonsealed cases: 18 in training groups and five in development grou
 Have an independent reviewer first solve each case from its facts, question and permitted sources, without seeing the expected answer or steps. Then freeze those findings and review the complete case, answer and reasoning together. Record version-specific decisions and any expert holds.
 
 Publish the accepted complete cases in a new artifacts/reasoning-foundry/tax-law/YYYYMMDD-t3-cases-001/ edition for authorized review. Include case-catalog.json, lineage, source pins, exact case/answer/explanation hashes, decisions and a coverage ledger. Preserve the existing case and answer versions when their content is unchanged. Check visibility in Foundry, links to passages and previous steps, and the exact target of a deposited opinion. Publish no case as complete if its required review is pending.
+
+Use the archived T3 release only as an input and provenance record. Package the full nonsealed cases, answers, reasoning steps, review decisions and lineage in the new release. Preserve the versions and hashes of unchanged records. Source editions may resolve from the accepted T2 release, but no required file may resolve from the archived T3 release.
+
+Before accepting the new release, verify it in a test environment where the archive is unavailable. Foundry must load the new release and display the authorized cases, answers, step dependencies and cited passages. T4 must be able to inspect the new release without the archive. Keep the nine sealed cases and answers out of the consultation release and worker inputs.
 
 Stop at the T3 gate. Do not start T4, export training data, train, deploy, acquire new editions or incur paid usage. Preserve previous manifests and receipts.
 ```
@@ -134,11 +144,11 @@ At acquisition, verify exact editions, authority, publication/effective dates, a
 
 ### 3.4 Reasoning Foundry review workflow
 
-Explorer lists 21 KYC/BO and 23 tax cases. Its domain filter scopes the available topics, categories and problems. The expert reads the question, facts and sources, then the retained answer and its documented reasoning. KYC/BO uses the B3 selection. Tax law uses the reference authored with the case at T3, including the corrections accepted by the independent reviewer. The next T3 edition adds reviewed steps on the same sheet, with links to earlier steps and exact source passages. The nine sealed tax cases and their answers stay in the offline benchmark. [B3 selection](../artifacts/reasoning-foundry/20261129-dossiers-001/references-revues.json) · [T3 release and lineage](../artifacts/archive/reasoning-foundry/20261207-t3-001/README.md)
+Explorer lists the 23 tax cases from the pinned T3 edition. Foundry uses a dedicated SQLite store for accounts and opinions. All signed-in users of the local consultation UI can open the retained answer and its documented steps, with links to facts, earlier steps and exact source passages. **Justification de la réponse** contains the author's supporting findings, missing information and alternatives. **Provenance et relecture** identifies the decision on the case, answer and explanation. The nine sealed tax cases and their answers stay in the offline benchmark. [Foundry guide](../apps/reasoning_foundry/README.md) · [T3 release and lineage](../artifacts/reasoning-foundry/tax-law/20261210-t3-cases-001/lineage.json)
 
-The app groups variants with their base case and finds them through search even when the group is folded. New case catalogs use `foundry-cases-1` and preserve the original version and digest for feedback and audit. For a future T3 catalog, pin `case-catalog.json` for the nonsealed consultation release. Keep evaluation lineage private and retain the frozen splits. [Catalog format and replay](../apps/reasoning_foundry/README.md#domaines-cas-de-base-et-variantes)
+The app groups variants with their base case and finds them through search even when the group is folded. New case catalogs use `foundry-cases-1` and preserve the original version and digest for feedback and audit. The T3 manifest pins `case-catalog.json` for the nonsealed consultation release. Keep evaluation lineage private and retain the frozen splits. [Catalog format and replay](../apps/reasoning_foundry/README.md#domaines-cas-de-base-et-variantes)
 
-An expert or independent reviewer with the appropriate mandate can submit an opinion on the answer version or return to the sheet without submitting. The receipt records the target version, lot and digest. **Suivre les demandes** shows its current status and **Historique** records dated events. A deposit starts no processing. Dataset qualification separately checks the documentary decision, expert review, training rights, split and authorization for each retained version. [Reasoning Foundry guide](../apps/reasoning_foundry/README.md)
+Any signed-in user of the local consultation UI can submit an opinion on the answer version or return to the sheet without submitting. The receipt records the target version, lot and digest. **Suivre les demandes** shows its current status and **Historique** records dated events. A deposit starts no processing. Dataset qualification separately checks the documentary decision, expert review, training rights, split and authorization for each retained version. [Reasoning Foundry guide](../apps/reasoning_foundry/README.md)
 
 ### 3.5 T1 scope and source discovery
 
@@ -201,7 +211,7 @@ One task can yield several cases with different facts. A case can supply multipl
 | Qualified training examples | 1,000–3,000 | 5,000–10,000 |
 | Independent evaluation cases | 150–250 | 300–500 |
 
-T3 freezes the groups before case variants are derived. Count distinct rules, tasks, groups, cases, qualified examples and processed tokens. Report coverage by topic, difficulty and reasoning operation. Keep related cases and their derivatives in the same split. Measure the knowledge, reasoning and general-retention mixture. Do not count unreviewed content or reserved groups toward data targets. The current benchmark is too small for strong topic-level conclusions. [T3 coverage and limitations](../artifacts/archive/reasoning-foundry/20261207-t3-001/coverage.md)
+T3 freezes the groups before case variants are derived. Count distinct rules, tasks, groups, cases, qualified examples and processed tokens. Report coverage by topic, difficulty and reasoning operation. Keep related cases and their derivatives in the same split. Measure the knowledge, reasoning and general-retention mixture. Do not count unreviewed content or reserved groups toward data targets. The current benchmark is too small for strong topic-level conclusions. [T3 coverage and limitations](../artifacts/reasoning-foundry/tax-law/20261207-t3-001/coverage.md)
 
 ## 5. Qwen dataset, training and evaluation
 
@@ -264,7 +274,7 @@ Use controlled Contributors intake and isolate allowlisted inputs from historica
 
 **Model:** GPT-6.2 Astra / High.
 
-Use the accepted cumulative review release `20261207-t3-001` / `expansion` as the source for all **23 nonsealed cases**. Keep the **18 cases in training groups and five in development groups** in their frozen splits, including base cases and their variants. Keep the **nine sealed cases** and their answers off the worker allowlists and out of Foundry. Use only the admitted task or model where needed and the case's listed editions. [Case lineage and split](../artifacts/archive/reasoning-foundry/20261207-t3-001/split-manifest.json) · [T3 review protocol](../artifacts/archive/reasoning-foundry/20261207-t3-001/evidence/protocol.md)
+Use the accepted cumulative review release `20261207-t3-001` / `expansion` as the source for all **23 nonsealed cases**. Keep the **18 cases in training groups and five in development groups** in their frozen splits, including base cases and their variants. Keep the **nine sealed cases** and their answers off the worker allowlists and out of Foundry. Use only the admitted task or model where needed and the case's listed editions. [Case lineage and split](../artifacts/reasoning-foundry/tax-law/20261207-t3-001/split-manifest.json) · [T3 review protocol](../artifacts/reasoning-foundry/tax-law/20261207-t3-001/evidence/protocol.md)
 
 1. **Prepare the complete case.** For this edition, keep the existing facts, question and answer. Add steps using the [rf-2 step shape](../schemas/reasoning-foundry-v2.json): an action, result, relevant facts, exact source passages and any earlier steps it actually relies on. Do not infer dependencies from display order or copy the same citations into every step. Preserve the answer's conclusion, alternatives, missing facts and limitations. For future cases, the author prepares the answer and steps together.
 2. **Review independently.** Before seeing the answer or explanation, a separate reviewer solves the case from its question, facts and admitted originals, then freezes the findings. In the comparison pass, review the complete case, including whether the conclusion follows, whether each cited passage supports the relevant step, and whether the step dependencies hold. Check calculations or dates where independently supported. Record decisions against the exact answer and explanation versions. Correct substantive errors in a new version and review it again. Hold questions that need tax expertise.
@@ -335,16 +345,7 @@ After a qualified release and separate compute authorization, pin the model, tra
 - **Regression and interface.** All 115 targeted Foundry and Contributors tests passed, including every one of B7's 108 focused identities. Six new T1 tests and one post-B7 predecessor test account for the difference. Authenticated Chrome on a disposable SQLite database selected Droit fiscal, displayed 14 candidate typologies, zero fiscal scenarios and all 21 legacy scenarios at Non renseigné. The fictional parcel fixture matched both families at Moyen and returned zero at Facile. No browser errors were recorded. The full PostgreSQL/OCR suite was outside this targeted gate. [Test results](../artifacts/reasoning-foundry/tax-law/20261207-expanded-001/provenance/scope/evidence/targeted-final.xml) · [Documentary browser](../artifacts/reasoning-foundry/tax-law/20261207-expanded-001/provenance/scope/evidence/browser.json) · [Mixed-family fixture](../artifacts/reasoning-foundry/tax-law/20261207-expanded-001/provenance/scope/evidence/mixed-fixture.json)
 - **Disposition.** `completed / accepted` for engineering scope and source discovery. Five topics have dated documentary anchors, with one domestic mère-fille slice first. The run produced source and passage records. Scenario and model-target work remained for later stages. T2 remains unstarted pending owner authorization of the Section 3.5 caps. The active assignment is in Section 0.
 
-Replay the retained T1 manifest, baseline and source passages from the repository root. The gate wrapper mounts the two pinned Contributors runtime files for historical checks. The optional browser check writes into a fresh directory and accepts `--fixture` for the synthetic mixed-family run.
-
-```sh
-R=artifacts/reasoning-foundry/tax-law/20261207-expanded-001
-GATE="$R/../20261207-terminology-baseline/with-gate-runtime.sh"
-export PYTHONPATH=src:tests
-"$GATE" .venv/bin/python -B "$R/replay-baseline.py" --scope
-"$GATE" .venv/bin/python -B "$R/provenance/scope/check-browser.py" --output "$(mktemp -d)/browser"
-.venv/bin/python -m pytest -p no:cacheprovider -q tests/reasoning_foundry tests/test_contributors_auth.py
-```
+The saved T1 baseline receipt documents the predecessor check. Replaying the full T1 scope gate requires the retired B7 inventory and its original checkout. For the current consultation app, use the standalone startup test in the [Foundry guide](../apps/reasoning_foundry/README.md).
 
 <a id="t2-gate"></a>
 
@@ -410,28 +411,41 @@ The expanded bundle now holds the historical gate evidence under `provenance/sco
 
 ### 2026-12-07 — T3 documentary gate accepted
 
-**Decision.** `20261207-t3-001` is `completed / accepted` for internal documentary engineering and review. The feature branch remained at `0e2980597a892141a7e42eb2d66516d138f64a24`. The expanded T2 replay verified 155 active records, all 42 documentary tasks and the model hash. The owner launched the capped T3 assignment. Both authors and the independent reviewer used separate Codex sessions. Exact deployment and reasoning effort were unverified. [Consumed assignment](../artifacts/archive/reasoning-foundry/20261207-t3-001/evidence/authorization.txt) · [Baseline receipt](../artifacts/archive/reasoning-foundry/20261207-t3-001/evidence/baseline.json) · [Access and review protocol](../artifacts/archive/reasoning-foundry/20261207-t3-001/evidence/protocol.md)
+**Decision.** `20261207-t3-001` is `completed / accepted` for internal documentary engineering and review. The feature branch remained at `0e2980597a892141a7e42eb2d66516d138f64a24`. The expanded T2 replay verified 155 active records, all 42 documentary tasks and the model hash. The owner launched the capped T3 assignment. Both authors and the independent reviewer used separate Codex sessions. Exact deployment and reasoning effort were unverified. [Consumed assignment](../artifacts/reasoning-foundry/tax-law/20261207-t3-001/evidence/authorization.txt) · [Baseline receipt](../artifacts/reasoning-foundry/tax-law/20261207-t3-001/evidence/baseline.json) · [Access and review protocol](../artifacts/reasoning-foundry/tax-law/20261207-t3-001/evidence/protocol.md)
 
 | Gate evidence | Result |
 | --- | --- |
-| Split and pilot | Froze nine training families, five development families and nine evaluation families before derivation. The domestic mère-fille pilot cleared blind review on seven dossiers, source checks, worker isolation and authenticated Contributors access before expansion. [Frozen plan](../artifacts/archive/reasoning-foundry/20261207-t3-001/split-freeze.json) · [Pilot decision and timing](../artifacts/archive/reasoning-foundry/20261207-t3-001/evidence/pilot-gate.json) |
-| Independent decisions | The reviewer solved from facts and dated DILA XML before receiving references. Initial review requested repairs to 3 pilot pins and 6 expansion pins. The release binds 64 accepted decisions to the final hashes. Six expert applications stay outside the release. [Pilot decisions](../artifacts/archive/reasoning-foundry/20261207-t3-001/review/pilot/decisions.json) · [Expansion decisions](../artifacts/archive/reasoning-foundry/20261207-t3-001/review/expansion/decisions.json) |
-| Benchmark and coverage | Each of the 32 cases has a checked reference. Nine sealed cases in nine families have an independent scoring rubric and immutable hash reservations. LPF supplies three distinct families after overlap screening. The Section 4 minima still require 132 training-group cases and 141 evaluation cases. One or two evaluation groups per topic cannot support a topic-level comparison. [Coverage and power limits](../artifacts/archive/reasoning-foundry/20261207-t3-001/coverage.md) · [Case lineage](../artifacts/archive/reasoning-foundry/20261207-t3-001/split-manifest.json) · [Benchmark seal](../artifacts/archive/reasoning-foundry/20261207-t3-001/benchmark/manifest.json) |
-| Contributors and isolation | The ordinary catalog shows 23 nonsealed scenarios. The reviewer catalog also exposes their references. Both omit the evaluation dossiers and references from listings and direct reads. Chrome exercised the French taxonomy and level filters, scenario detail and reviewer navigation. The legacy 21-case and mixed-family checks passed, as did all 115 targeted regressions. The full PostgreSQL/OCR suite was outside this gate. [UI evidence](../artifacts/archive/reasoning-foundry/20261207-t3-001/evidence/expansion-browse.json) · [Reviewer access](../artifacts/archive/reasoning-foundry/20261207-t3-001/evidence/expansion-review.json) · [Split-only mounts](../artifacts/archive/reasoning-foundry/20261207-t3-001/evidence/expansion-worker-views.json) |
+| Split and pilot | Froze nine training families, five development families and nine evaluation families before derivation. The domestic mère-fille pilot cleared blind review on seven dossiers, source checks, worker isolation and authenticated Contributors access before expansion. [Frozen plan](../artifacts/reasoning-foundry/tax-law/20261207-t3-001/split-freeze.json) · [Pilot decision and timing](../artifacts/reasoning-foundry/tax-law/20261207-t3-001/evidence/pilot-gate.json) |
+| Independent decisions | The reviewer solved from facts and dated DILA XML before receiving references. Initial review requested repairs to 3 pilot pins and 6 expansion pins. The release binds 64 accepted decisions to the final hashes. Six expert applications stay outside the release. [Pilot decisions](../artifacts/reasoning-foundry/tax-law/20261207-t3-001/review/pilot/decisions.json) · [Expansion decisions](../artifacts/reasoning-foundry/tax-law/20261207-t3-001/review/expansion/decisions.json) |
+| Benchmark and coverage | Each of the 32 cases has a checked reference. Nine sealed cases in nine families have an independent scoring rubric and immutable hash reservations. LPF supplies three distinct families after overlap screening. The Section 4 minima still require 132 training-group cases and 141 evaluation cases. One or two evaluation groups per topic cannot support a topic-level comparison. [Coverage and power limits](../artifacts/reasoning-foundry/tax-law/20261207-t3-001/coverage.md) · [Case lineage](../artifacts/reasoning-foundry/tax-law/20261207-t3-001/split-manifest.json) · [Benchmark seal](../artifacts/reasoning-foundry/tax-law/20261207-t3-001/benchmark/manifest.json) |
+| Contributors and isolation | The ordinary catalog shows 23 nonsealed scenarios. The reviewer catalog also exposes their references. Both omit the evaluation dossiers and references from listings and direct reads. Chrome exercised the French taxonomy and level filters, scenario detail and reviewer navigation. The legacy 21-case and mixed-family checks passed, as did all 115 targeted regressions. The full PostgreSQL/OCR suite was outside this gate. [UI evidence](../artifacts/reasoning-foundry/tax-law/20261207-t3-001/evidence/expansion-browse.json) · [Reviewer access](../artifacts/reasoning-foundry/tax-law/20261207-t3-001/evidence/expansion-review.json) · [Split-only mounts](../artifacts/reasoning-foundry/tax-law/20261207-t3-001/evidence/expansion-worker-views.json) |
 | Outputs | The run produced 32 checked documentary scenarios and no training examples, exports or model scores. |
 
 Run manifest SHA-256 `5831e17b28217365a179a9bda9ebed5c76ebd47b836b0102019735d85902c555`. The private T3 archive and active T2 source bundle stay outside Git. A new checkout needs both bundles at the documented paths to run T3. The active assignment is in Section 0.
 
 ```sh
-R=artifacts/archive/reasoning-foundry/20261207-t3-001
+R=artifacts/reasoning-foundry/tax-law/20261207-t3-001
 GATE=artifacts/reasoning-foundry/tax-law/20261207-terminology-baseline/with-gate-runtime.sh
 PYTHONPATH=src "$GATE" .venv/bin/python -B "$R/verify.py"
 ```
 
-### Archived execution records
+### Historical case release and sealed benchmark
 
-Historical run manifests and decisions are preserved in the archive. For a command in an archived README, set `R` to the corresponding directory under `artifacts/archive/reasoning-foundry/`. The next assignment uses only the accepted case and answer release linked in Section 0. [Documentary research record](../artifacts/archive/reasoning-foundry/20261208-t4-001/README.md) · [Training qualification audit](../artifacts/archive/reasoning-foundry/20261209-t5-001/README.md)
+The cumulative T3 input and its frozen benchmark are kept in the private lot
+`artifacts/reasoning-foundry/tax-law/20261207-t3-001`. The nine sealed cases
+remain available for offline evaluation. For the historical replay, use the
+pinned runtime versions and the active T2 lot beside it. The current T4 and T5
+status is recorded in [Section 0](#0-status-and-next-session). [Benchmark manifest](../artifacts/reasoning-foundry/tax-law/20261207-t3-001/benchmark/manifest.json)
 
 ### 2026-12-10 — T3 scope and handoff agreed
 
 The next T3 edition covers the complete case, answer and source-linked reasoning. Independent review checks the answer and its steps together. The 23 nonsealed cases are retained and the nine sealed evaluation cases are unchanged. Documentation and artifact navigation are ready for an owner launch. No run or training-data qualification was started.
+
+
+<a id="t3-complete-gate"></a>
+
+### 2026-12-10 — Complete T3 consultation edition accepted
+
+The fresh reviewer froze solutions for all 23 dossiers before comparison. Nineteen triples passed on first review. Four passed after correction. The cases retain their original versions and hashes. The answers for `df-06b`, `df-07a` and `df-21b` advanced to version 2. The explanation for `df-01a` corrected the attribution of a signature. The six separate T2 tax applications remain pending expert review. [Coverage](../artifacts/reasoning-foundry/tax-law/20261210-t3-cases-001/coverage.json) · [Version-specific decisions](../artifacts/reasoning-foundry/tax-law/20261210-t3-cases-001/review/decisions.json)
+
+Foundry and the read-only inspector ran from a separate checkout with access to the original archive denied by the kernel. Chrome exercised the 69 steps, their fact and dependency links and cited passages, and a disposable opinion on `ref-df-06b@2`. The package includes all eight original editions and resolves 41 passages. Of 119 targeted regression tests, 115 passed. Four historical tests could not create a Bubblewrap namespace on this host. [Gate and evidence](../artifacts/reasoning-foundry/tax-law/20261210-t3-cases-001/gate.json) · [Regression results](../artifacts/reasoning-foundry/tax-law/20261210-t3-cases-001/evidence/regression.json)

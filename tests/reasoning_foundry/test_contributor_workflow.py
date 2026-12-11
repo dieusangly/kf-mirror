@@ -22,14 +22,11 @@ from knowledge_foundry.applications.contributors.http import (
 from knowledge_foundry.reasoning_foundry.contracts import pin_records, record_key
 from knowledge_foundry.reasoning_foundry.extensions import (
     DISCOVER,
-    ORDER,
     REQUIRED,
-    REVIEW,
     SCENARIOS,
     TRAJECTORIES,
     VERIFY,
 )
-from knowledge_foundry.shared.hashing import stable_hash
 from knowledge_foundry.shared.paths import REPOSITORY_ROOT as ROOT
 from knowledge_foundry.storage.accounts import connect
 from knowledge_foundry.storage.foundry import StoredSession
@@ -358,8 +355,8 @@ runpy.run_path('examples/reasoning-foundry/manual_fixture.py',run_name='__main__
 """,
         [
             str(canary),
-            str(ROOT / "artifacts/contributions/contributions.sqlite3"),
-            str(ROOT / "artifacts/reasoning-foundry/20261129-verification-001/jugements.json"),
+            str(ROOT / "artifacts/db/contributions.sqlite3"),
+            str(ROOT / "artifacts/reasoning-foundry/tax-law/foundry.sqlite3"),
         ],
         packages=DISTRIBUTIONS,
     )
@@ -548,110 +545,6 @@ def test_reference_capture_and_attachment_access(workspace, fixture):
     unresolved = call("submit", deposit("problem", rights_status="unresolved"))
     call("qualify", unresolved | {"decision": "admitted", "reason": "Missing rights"}, status=403)
     assert qualify(call, unresolved, "needs_clarification")["status"] == "needs_clarification"
-
-
-def test_documentary_inventory_and_reservations(tmp_path):
-    from knowledge_foundry.applications.contributors.foundry_catalog import CANDIDATE, read_catalog
-    from knowledge_foundry.reasoning_foundry.contracts import dependencies
-
-    if not (ROOT / "artifacts/reasoning-foundry" / CANDIDATE / "manifest.json").exists():
-        pytest.skip("Pinned internal review artifacts unavailable")
-    rows, base, dispositions, observations = read_catalog()
-    index = {record_key(r): r for r in rows}
-    assert len(dispositions) == 21 and sum(d["affectation"] == "evaluation" for d in dispositions) == 14
-    assert all(
-        d["expert_humain"] == "pending" and d["allowed_uses"] == ["engineering", "review"]
-        for d in dispositions
-    )
-    assert sum(len(d["jugements"]) for d in dispositions) == 691
-    assert sum(len(index[d["trajectoire"]]["steps"]) for d in dispositions) == 109
-    assert all(observations[d["trajectoire"]] for d in dispositions)
-    assert all(
-        dep in base["records"]
-        for k in base["records"]
-        for dep, _ in dependencies(index[k])
-        if dep != index[k].get("supersedes")
-    )
-    path = tmp_path / "review.sqlite"
-    accounts = Accounts(path)
-    accounts.add("owner@example.invalid", "Test", PASSWORD, admin=True)
-    Contributions(path)
-    app = Foundry(path, rows, base, ROOT, dispositions, observations)
-    owner = {"id": 1, "admin": True}
-    try:
-        app.change(owner, "mode", {"mode": "production"})
-        pin = next(d["scenario"] for d in dispositions if d["affectation"] == "evaluation")
-        with pytest.raises(PermissionError):
-            app.change(
-                owner,
-                "authorize",
-                {
-                    "base": record_key(base),
-                    "budget": {"max_calls": 0, "max_cost_usd": 0},
-                    "operations": [SCENARIOS],
-                    "required_review": ["review"],
-                    "inputs": [pin],
-                    "outputs": {},
-                },
-            )
-    finally:
-        app.store.close()
-
-
-def test_documentary_generation_scope_and_correction(tmp_path, fixture, monkeypatch):
-    from knowledge_foundry.applications.contributors.foundry_catalog import CANDIDATE, read_catalog
-    from knowledge_foundry.reasoning_foundry.extensions import ContractSession
-
-    if not (ROOT / "artifacts/reasoning-foundry" / CANDIDATE / "manifest.json").exists():
-        pytest.skip("Pinned internal review artifacts unavailable")
-    path = tmp_path / "scope.sqlite"
-    Accounts(path).add("scope@example.invalid", "Test", PASSWORD, admin=True)
-    Contributions(path)
-    rows, base, dispositions, observations = read_catalog()
-    app = Foundry(path, rows, base, ROOT, dispositions, observations)
-    owner = {"id": 1, "admin": True}
-    model, excluded, allowed = "mod-vigilance-fr@2", "k-extrait@1", "k-identite@1"
-
-    def call(action, data):
-        return app.change(owner, action, data)
-
-    def plan(category, target, inputs, operations, outputs):
-        receipt = call("submit", deposit(category, targets=[target], inputs=inputs))
-        admitted = qualify(call, receipt)
-        return authorization(record_key(base), [admitted["admission"]], [target, *inputs],
-                             outputs, operations, fixture)
-
-    try:
-        configuration(call, "production")
-        generation = plan("problem", model, [], [SCENARIOS], {"controle": "scenario"})
-        denied = generation | {"inputs": [model, excluded]}
-        with pytest.raises(ValueError, match=excluded):
-            call("authorize", denied)
-        with pytest.raises(ValueError, match=excluded):
-            call("authorize", denied | {"operations": [DISCOVER, SCENARIOS]})
-
-        # Seed an authorization as persisted by the predecessor, then reopen it through the service.
-        with monkeypatch.context() as legacy:
-            legacy.setattr(StoredSession, "authorize", ContractSession.authorize)
-            old = call("authorize", denied)
-        for action, data in (("export", old), ("bundle", old), ("recheck", old),
-                             ("execution", old | {"state": "running"})):
-            with pytest.raises(ValueError, match=excluded):
-                call(action, data)
-        correction = plan("knowledge_correction", excluded, ["revue-k-extrait@1"],
-                          [DISCOVER, VERIFY], {"k-extrait": "knowledge"})
-        bundle = call("bundle", call("authorize", correction))
-        assert set(bundle["request"]["inputs"]) == {excluded, "revue-k-extrait@1"}
-        assert app.record(owner, excluded)["record"]["id"] == "k-extrait"
-        assert app.record(owner, "revue-k-extrait@1")["record"]["decision"] == "revise"
-        with pytest.raises(ValueError, match=excluded):
-            call("authorize", correction | {"operations": [DISCOVER, SCENARIOS, VERIFY]})
-        valid = call("bundle", call("authorize", generation | {"inputs": [model, allowed]}))
-        assert set(valid["request"]["inputs"]) == {model, allowed}
-        assert app.summary(owner)["base_sha256"] == stable_hash(base)
-        assert not app.summary(owner)["releases"]
-    finally:
-        app.store.close()
 
 
 def test_rule_correction_holds_stale_descendants(workspace, fixture):

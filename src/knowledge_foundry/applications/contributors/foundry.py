@@ -195,8 +195,8 @@ def submit(db, session, user, data, *, demonstration=False, published_link=None)
 
 class Foundry:
     def __init__(self, path, rows, base, originals, dispositions=(), observations=None, *, fixture=False,
-                 typology_candidates=()):
-        self.store = FoundryStore(path, rows, base, originals)
+                 typology_candidates=(), account_access=False):
+        self.store = FoundryStore(path, rows, base, originals, account_access=account_access)
         self.dispositions = {d["scenario"]: d for d in dispositions}
         self.observations = observations or {}
         self.fixture = fixture

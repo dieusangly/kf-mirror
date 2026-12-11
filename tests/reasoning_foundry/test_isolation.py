@@ -71,7 +71,8 @@ def test_raw_and_incremental_replay_in_allowlisted_workspace(tmp_path, media):
     files.extend(p.relative_to(ROOT) for p in (ROOT / PACKAGE / "reasoning_foundry").glob("*.py"))
     protected = [EXAMPLE / "reference.json", Path("scripts/aml_cft_reasoning.py"), Path("config/aml-cft-reasoning-datasets.json"),
                  Path("schemas/aml-cft-reasoning-schema-v1.json"), Path("data/manifest.json"),
-                 Path("src/knowledge_foundry/knowledge_engineering/__init__.py"), Path("artifacts/contributions/contributions.sqlite3")]
+                 Path("src/knowledge_foundry/knowledge_engineering/__init__.py"), Path("artifacts/db/contributions.sqlite3"),
+                 Path("artifacts/reasoning-foundry/tax-law/foundry.sqlite3")]
     canary = tmp_path / "unshared-canary"
     canary.write_text("reference withheld")
     denied = [str(canary), *(str(root / p) for root in (ROOT, Path("/work")) for p in protected)]
