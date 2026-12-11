@@ -1,8 +1,8 @@
 # Tax Law — training development plan and handoff
 
-**Revision:** 10 December 2026
+**Revision:** 11 December 2026
 
-**Status:** T3 is accepted for authorized documentary review of all 23 nonsealed cases, answers and explanations. [Acceptance receipt](../artifacts/reasoning-foundry/tax-law/20261210-t3-cases-001/gate.json)
+**Status:** T4 qualification is complete. Training release is withheld with zero eligible rows. T3 remains accepted for internal documentary review only. [T4 gate](../artifacts/reasoning-foundry/tax-law/20261211-t4-qualification-001/gate.json)
 
 **Audience:** project owner, Codex sessions, Tax Law experts.
 
@@ -17,27 +17,23 @@ This plan records the scope, acceptance gates and next assignment. Keep detailed
 | T1 — Scope, sources and shared contracts | Accepted | [Scope and replay](#t1-gate). Internal engineering and review only |
 | T2 — Initial and expanded discovery | Accepted | [42 documentary tasks and six expert referrals](#expanded-t2-gate) |
 | T3 — Cases, answers and reviewed reasoning | Accepted | [Complete cases and independent decisions](#t3-complete-gate). 18 training-group cases and five development-group cases. |
-| T4 — Training-data qualification and export | Not started | [Awaiting owner launch](#active-next-session-handoff) |
-| T5 — Qwen SFT and evaluation | Not started | Requires a qualified dataset, frozen benchmark and authorized compute |
+| T4 — Training-data qualification and export | Completed, release withheld | [Zero eligible rows and outstanding holds](#t4-qualification-gate) |
+| T5 — Qwen SFT and evaluation | Not started | Blocked on a qualified dataset. No compute authorized. |
 
 The table shows the active work. Historical run identifiers and decisions stay with their artifacts. Documentary acceptance is not expert approval, training eligibility, permission to spend or publication authorization.
 
 ### Active next-session handoff
 
-**Owner next action.** Launch a separate T4 qualification session with the prompt below. The accepted T3 edition is the input for qualification. Training release requires independent clearance and an authorized Production decision. [Accepted edition](../artifacts/reasoning-foundry/tax-law/20261210-t3-cases-001/README.md) · [T4 specification](#t4--training-data-qualification-and-export)
+T4 qualification ran once. Training release was withheld with zero eligible rows. [T4 gate](../artifacts/reasoning-foundry/tax-law/20261211-t4-qualification-001/gate.json)
 
-**Model** GPT-6.2 Sol / High. **Independent release reviewer** GPT-6.2 Astra / High.
+**Owner next action.** Supply the missing rights and expert evidence before reopening T4 with the prompt below. [Eligibility ledger](../artifacts/reasoning-foundry/tax-law/20261211-t4-qualification-001/eligibility-ledger.json)
+
+**Model:** GPT-6.2 Sol / High. **Independent release reviewer:** GPT-6.2 Astra / High.
 
 ```text
-Read the applicable AGENTS.md instructions and doc/tax-law-training-development-plan.md. Execute T4 only under Section 6, with zero paid usage.
+Read the applicable AGENTS.md instructions and doc/tax-law-training-development-plan.md. Reopen T4 only under Section 6, with zero paid usage, after the missing rights and expert evidence is supplied. Use the accepted edition at artifacts/reasoning-foundry/tax-law/20261210-t3-cases-001/ and the held audit at artifacts/reasoning-foundry/tax-law/20261211-t4-qualification-001/. Verify their gate pins, reassess only the affected exact versions and downstream dependencies, and preserve the frozen splits.
 
-Use the accepted edition at artifacts/reasoning-foundry/tax-law/20261210-t3-cases-001/. Verify its manifest against the SHA-256 recorded in gate.json and qualify the exact case, answer and explanation versions. Preserve the frozen groups for the 18 training-group and five development-group cases. Exclude development material from training and keep the nine sealed evaluation cases and their answers off worker inputs and out of exports.
-
-Check exact-version source and provider rights for the intended student and derivatives, expert decisions where required, split isolation, duplicates, dependencies, and the projection, masking and length checks in Section 5.3. Carry forward the six T2 expert referrals where they affect eligibility. Record missing evidence and affected versions in the eligibility ledger.
-
-Write a new T4 run with the ledger, exact-version manifest, coverage counts and gate result. Keep the training refusal safeguard in place unless an eligible release passes its replacement checks. Export only with independent release clearance and an authorized Production decision. If clearance is incomplete, report the holds and withhold the export. Zero eligible rows is a valid result.
-
-Stop at the T4 gate. Do not start T5, train, provision compute, deploy or publish.
+Write a new T4 ledger, exact-version manifest, coverage and gate result. Check the Production collator and refusal replacement without training. Export only after independent release clearance and an authorized Production decision. Otherwise keep the refusal and withhold the export. Stop at T4. Do not start T5, train, provision compute, deploy or publish.
 ```
 
 ### Consumed T3 owner assignment
@@ -457,3 +453,11 @@ The next T3 edition covers the complete case, answer and source-linked reasoning
 The fresh reviewer froze solutions for all 23 dossiers before comparison. Nineteen triples passed on first review. Four passed after correction. The cases retain their original versions and hashes. The answers for `df-06b`, `df-07a` and `df-21b` advanced to version 2. The explanation for `df-01a` corrected the attribution of a signature. The six separate T2 tax applications remain pending expert review. [Coverage](../artifacts/reasoning-foundry/tax-law/20261210-t3-cases-001/coverage.json) · [Version-specific decisions](../artifacts/reasoning-foundry/tax-law/20261210-t3-cases-001/review/decisions.json)
 
 Foundry and the read-only inspector ran from a separate checkout with access to the original archive denied by the kernel. Chrome exercised the 69 steps, their fact and dependency links and cited passages, and a disposable opinion on `ref-df-06b@2`. The package includes all eight original editions and resolves 41 passages. Of 119 targeted regression tests, 115 passed. Four historical tests could not create a Bubblewrap namespace on this host. [Gate and evidence](../artifacts/reasoning-foundry/tax-law/20261210-t3-cases-001/gate.json) · [Regression results](../artifacts/reasoning-foundry/tax-law/20261210-t3-cases-001/evidence/regression.json)
+
+<a id="t4-qualification-gate"></a>
+
+### 2026-12-11 — T4 qualification completed, release withheld
+
+The T3 manifest matched its acceptance receipt and all 23 exact triples replayed. The 18 training cases stayed in their nine frozen groups. Five development cases were excluded and the nine sealed cases and answers were not opened. Local Qwen projection, masking and length checks passed for all 18 training cases. The reference CPU collator does not establish Production trainer compatibility. [Checks](../artifacts/reasoning-foundry/tax-law/20261211-t4-qualification-001/audit-checks.json) · [Coverage](../artifacts/reasoning-foundry/tax-law/20261211-t4-qualification-001/coverage.json)
+
+Zero rows qualified. The project training rights, binding provider evidence, required expert decisions, independent release clearance and authorized Production training decision are unresolved. The six T2 referrals stay open. The refusal safeguard is unchanged. No export, paid usage or T5 work. Run manifest SHA-256 `eed68598b890c8edd9f265b9cebe0d59f0e1199c7f17bda7f420d2015044c6dc`. [Consumed owner assignment](../artifacts/reasoning-foundry/tax-law/20261211-t4-qualification-001/owner-assignment.txt) · [Gate](../artifacts/reasoning-foundry/tax-law/20261211-t4-qualification-001/gate.json)
