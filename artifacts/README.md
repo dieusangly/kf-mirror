@@ -10,7 +10,7 @@ These folders hold local pipeline runs, reasoning evaluations, application data 
 | `aml-cft-reasoning-pilot/` | Pilot datasets, engine setup, formalized rules, reasoning results and reviews for the synthetic and source-backed cases. |
 | `aml-cft-reasoning-assistant/` | Cached embeddings for the assistant’s scenario search. |
 | `aml-cft-reasoning-assistant-evaluation/` | Bilingual evaluation questions and reference answers, live assistant responses, review findings and scores. |
-| `reasoning-foundry/tax-law/` | Versioned Tax Law source, case, review and offline evaluation artifacts, including the sealed benchmark. See the [artifact index](reasoning-foundry/tax-law/README.md) and [active handoff](../doc/tax-law-training-development-plan.md#active-next-session-handoff). |
+| `reasoning-foundry/tax-law/` | Versioned Tax Law sources, reviewed cases, fine-tuning pilot export and sealed benchmark. See the [artifact index](reasoning-foundry/tax-law/README.md) and [T5 handoff](../doc/tax-law-training-development-plan.md#active-next-session-handoff). |
 | `db/` | The Corpus LCB-FT SQLite store for accounts and contributions, plus PostgreSQL backup dumps. |
 | `cache/` | Cached PDF source-verification results. |
 | `embeddings-and-token-counts/` | Shared caches of embedding vectors and model request token counts. |
