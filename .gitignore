@@ -12,3 +12,4 @@ __pycache__/
 # Output
 **/artifacts/*
 !/artifacts/README.md
+/.cache/tax-law/

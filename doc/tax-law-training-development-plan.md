@@ -1,8 +1,8 @@
 # Tax Law — training development plan and handoff
 
-**Revision:** 14 December 2026
+**Revision:** 15 December 2026
 
-**Status:** T4 exported 12 examples for testing the fine-tuning configuration and running the private Qwen pilot. [T4 gate](../artifacts/reasoning-foundry/tax-law/20261214-t4-export-001/gate.json)
+**Status:** The T5 Runpod pilot passed its engineering gate. Two paired cases verified local generation with the adapter. A full model-quality comparison is deferred. [T5 evidence](#t5-pilot-gate) · [Local results](#t5-local-partial-result)
 
 **Audience:** project owner, Codex sessions, Tax Law experts.
 
@@ -18,13 +18,11 @@ This plan records the scope, acceptance gates and next assignment. Keep detailed
 | T2 — Initial and expanded discovery | Accepted | [42 documentary tasks and six expert referrals](#expanded-t2-gate) |
 | T3 — Cases, answers and reviewed reasoning | Accepted | [Complete cases and independent decisions](#t3-complete-gate). 18 training-group cases and five development-group cases. |
 | T4 — Training-data qualification and export | Accepted | [Private export and evidence](#t4-export-gate) |
-| T5 — Qwen fine-tuning pilot | Not started | Awaits the owner's go-ahead and approval of the hardware and budget. |
+| T5 — Qwen fine-tuning pilot | Passed | [Training and adapter reload evidence](#t5-pilot-gate) |
 
 ### Active next-session handoff
 
-**Owner next action.** To start T5, approve the hardware and spending limit. [Pilot procedure](#t5--qwen-fine-tuning-pilot)
-
-**Model for a separately authorized T5 session:** GPT-6.2 Astra / High.
+**Local comparison.** Use the [comparison procedure](#local-t5-comparison) if a full quality evaluation is needed. The two-pair run is recorded under [T5 local results](#t5-local-partial-result).
 
 ## 1. Mission and scope
 
@@ -193,6 +191,31 @@ For model-quality evaluation after the pilot, compare the post-trained base chec
 
 Score the conclusion, applicability, evidence fidelity, key intermediate checks and appropriate uncertainty or abstention. Use supported deterministic checks for quotations, calculation or chronology and expert-reviewed answers where scoring depends on legal interpretation. Set the primary metric and a practical effect threshold before inspecting trained results. Report results by topic, difficulty and group with uncertainty, failure analysis and general capability retention. A null result is valid. Do not use benchmark cases, variants or answers for training, selection or tuning.
 
+<a id="local-t5-comparison"></a>
+
+#### Local T5 comparison
+
+The CPU runner evaluates the pinned Qwen3.5-9B Q4_K_M GGUF with the T5 LoRA at scales 0 and 1. Both arms receive the same nine sealed cases and the full text and notes of each allowlisted LEGI edition. Generation uses greedy decoding and a 768-token answer cap. Qwen's separate thinking section is closed, matching the T4 chat format. The answer can include a source-backed justification. [T4 format](#student-sft-contract)
+
+Award one point per answer for each of four checks in the frozen rubric. Check the documentary conclusion, application to the decisive facts, faithful use of the applicable source, and identification of missing evidence or limits. A full pass requires four points and no critical error. The primary metric is the adapter minus base difference in mean group score, with a predeclared practical threshold of **+0.5 points out of 4**. Report full passes, critical errors and paired uncertainty alongside the mean. [Frozen rubric](../artifacts/reasoning-foundry/tax-law/20261207-t3-001/benchmark/rubric.md)
+
+The local run used a published Q4_K_M conversion identifying checkpoint revision `c202236235762e1c871ad0ccb60c8ee5ba337b9a`. Convert the T5 adapter with llama.cpp's `convert_lora_to_gguf.py --base <checkpoint-directory> --outtype f16`. The base directory can contain the pinned configuration and tokenizer files without the weight shards. Keep the llama.cpp revision, conversion commands and hashes with the run. [Runtime receipt](../artifacts/reasoning-foundry/tax-law/20261215-t5-comparison-001/runtime-provenance.json) · [Pinned GGUF distribution](https://huggingface.co/twoody/Qwen3.5-9B-GGUF/blob/b647a5938c8cf40d1c3553ddd9bf2892895f0110/Qwen3.5-9B-Q4_K_M.gguf) · [Conversion tools](https://github.com/ggml-org/llama.cpp/tree/557d16642f31c0de2a1781b6b5a2d9ab403e83c3)
+
+From the repository root, use `R` for the local runtime cache and an unused `ID` for a new run. Keep run results and provenance under `artifacts`. Resume saved answers only with the settings and code revision pinned in that run's manifest.
+
+```sh
+R="$PWD/.cache/tax-law/local-inference-runtime"
+ID=20261215-t5-comparison-002
+PYTHONPATH=src .venv/bin/python -u scripts/compare_tax_law_pilot.py check \
+  --qwen-files "$R/qwen-c2022362"
+LD_LIBRARY_PATH="$R/llama.cpp/build/bin${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+  PYTHONPATH=src .venv/bin/python -u scripts/compare_tax_law_pilot.py generate --run-id "$ID" \
+  --qwen-files "$R/qwen-c2022362" --llama-server "$R/llama.cpp/build/bin/llama-server" \
+  --model "$R/base-q4_k_m.gguf" --lora "$R/t5-pilot-f16.gguf"
+```
+
+In an independent evaluator session, run `review --run-id "$ID"` with the same script. Grade the paired responses in `review-packet.json` against the sealed rubric before opening `model-key.json`. Copy `grades.template.json` to `grades.json` and record the reviewer, four binary scores, justification and any critical error per response. Run `compare --run-id "$ID" --grades "$RUN/grades.json"` with `RUN=artifacts/reasoning-foundry/tax-law/$ID` to write the paired results to `comparison.json`. Refer ambiguous legal judgments for independent adjudication.
+
 <a id="student-sft-contract"></a>
 
 ### 5.3 Qwen3.5-9B training format
@@ -257,6 +280,8 @@ Use the accepted cumulative review release `20261207-t3-001` / `expansion` as th
 After compute approval, pin the 12-example T4 export, model revision, trainer, runtime and hardware. Use the [trainer check and smoke test](#student-sft-contract) on representative rows, including the shortest and longest. Set the sequence cap from measured fit. Once the smoke test passes, run the pilot with all 12 examples, then save and reload the adapter.
 
 **Deliverables** include the reproducible configuration, dataset and model pins, adapter, runtime, memory and cost results, and any failures. The pilot passes when training completes and the adapter reloads with correct termination. [Model-quality evaluation](#52-independent-evaluation) can follow the pilot. Deployment or publication requires a separate decision.
+
+[Runpod procedure](../scripts/runpod-training/README.md) · [Completed run](#t5-pilot-gate)
 
 ## 7. Operating protocol, acceptance and adaptive handoff
 
@@ -341,3 +366,26 @@ PYTHONPATH=src TAX_LAW_T4_QWEN_FILES="$QWEN_FILES" .venv/bin/python -B -m pytest
 PYTHONPATH=src .venv/bin/python -B scripts/export_tax_law_pilot.py \
   --run-id 20261214-t4-export-002 --qwen-files "$QWEN_FILES"
 ```
+
+<a id="t5-pilot-gate"></a>
+
+### 2026-12-15 — T5 Runpod pilot passed
+
+Run `20261215-t5-finetune-001` trained a BF16 LoRA adapter for the pinned Qwen3.5-9B checkpoint with Unsloth on one NVIDIA A40 (48 GB). The trainer verified the T4 export hash and checked that the decoded labels contained the complete answer and `<|im_end|>` on all 12 rows. All rows fit the 2,048-token cap. Both runs reported finite losses and saved adapters after their LoRA weights changed. [Run details](../artifacts/reasoning-foundry/tax-law/20261215-t5-finetune-001/run-details.txt) · [Trainer snapshot](../artifacts/reasoning-foundry/tax-law/20261215-t5-finetune-001/train.py) · [Runtime packages](../artifacts/reasoning-foundry/tax-law/20261215-t5-finetune-001/requirements-runpod.txt) · [GPU record](../artifacts/reasoning-foundry/tax-law/20261215-t5-finetune-001/gpu.txt)
+
+| Run | Examples | Input tokens | Training loss | Trainer time | Input tokens/s | Peak reserved VRAM |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Smoke](../artifacts/reasoning-foundry/tax-law/20261215-t5-finetune-001/smoke/smoke_results.json) | 2 (shortest and longest) | 3,295 | 1.8428 | 84.01 s | 39.22 | 25.43 GiB |
+| [Pilot](../artifacts/reasoning-foundry/tax-law/20261215-t5-finetune-001/pilot/pilot_results.json) | 12 (one epoch) | 19,449 | 1.6976 | 72.32 s | 268.93 | 27.30 GiB |
+
+The saved pilot adapter reloaded and generated `Bonjour<|im_end|>`, passing the chat termination check. The runtime fell back to PyTorch attention and reference convolution kernels. The adapter and run artifacts are retained locally and Git-ignored. [Pilot adapter](../artifacts/reasoning-foundry/tax-law/20261215-t5-finetune-001/pilot/adapter_model.safetensors) · [Verification log](../artifacts/reasoning-foundry/tax-law/20261215-t5-finetune-001/verify.log)
+
+The owner approved the private T4 transfer for this pilot in Europe with a USD 10 cap. The owner attributed **USD 0.245** to the run from Billing Explorer category totals, comprising USD 0.239 for GPU Cloud and USD 0.006 for storage. Pod-level attribution was unavailable in the billing view. [Run record](../artifacts/reasoning-foundry/tax-law/20261215-t5-finetune-001/run-details.txt)
+
+<a id="t5-local-partial-result"></a>
+
+### 2026-12-15 — Local comparison stopped after two pairs
+
+The CPU run saved both arms for two régime mère-fille cases. The four saved replies processed 13,148 input tokens in full and took 22 minutes 10 seconds of inference. All four reached the 768-token output cap. [Run manifest](../artifacts/reasoning-foundry/tax-law/20261215-t5-comparison-001/manifest.json) · [Stop receipt](../artifacts/reasoning-foundry/tax-law/20261215-t5-comparison-001/stop-receipt.json)
+
+Blinded documentary review gave the base **0.0/4** and T5 **0.5/4** on the two completed pairs. T5 earned one point for accurate source citation on the first case. Neither arm passed either case in full. The scores describe two capped pairs from one topic. [Blinded grades](../artifacts/reasoning-foundry/tax-law/20261215-t5-comparison-001/partial-grades.json) · [Partial comparison](../artifacts/reasoning-foundry/tax-law/20261215-t5-comparison-001/partial-comparison.json)
