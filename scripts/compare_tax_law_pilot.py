@@ -149,7 +149,7 @@ def run_manifest(args, prompts, tokens):
         "inference_script_sha256": digest(Path(__file__).with_name("tax_law_inference.py")),
         "inference": {
             "device": "cpu", "threads": args.threads, "context": CONTEXT,
-            "max_new_tokens": MAX_NEW, "temperature": 0, "seed": SEED, "enable_thinking": False,
+            "max_new_tokens": args.max_new_tokens, "temperature": 0, "seed": SEED, "enable_thinking": False,
         },
         "protocol": {"metric": "mean group score out of 4", "practical_threshold": EFFECT_THRESHOLD},
         "prompts": {case: {"sha256": stable_hash(prompts[case]), "tokens": len(ids)}
@@ -159,7 +159,7 @@ def run_manifest(args, prompts, tokens):
 
 def generate(args, output):
     prompts, _ = load_dossiers()
-    tokens = tokenize_prompts(prompts, args.qwen_files)
+    tokens = tokenize_prompts(prompts, args.qwen_files, args.max_new_tokens)
     config = run_manifest(args, prompts, tokens)
     output.mkdir(mode=0o700, exist_ok=True)
     lock = os.open(output, os.O_RDONLY | os.O_DIRECTORY)
@@ -199,7 +199,7 @@ def run_generation(args, output, prompts, tokens, config):
             request, adapter,
         ):
             for case, label, arm, target in pending:
-                answer = generate_answer(request, tokens[case], adapter, ARMS[arm])
+                answer = generate_answer(request, tokens[case], adapter, ARMS[arm], args.max_new_tokens)
                 write_json(target, {"case": case, **answer})
                 seconds = (answer["timings"]["prompt_ms"] + answer["timings"]["predicted_ms"]) / 1000
                 print(f"{case}/{label}: {len(answer['tokens'])} tokens, {answer['stop']}, {seconds:.1f} s", flush=True)
@@ -335,6 +335,9 @@ def main():
     generation = sub.add_parser("generate", help="Run both arms and save blinded candidates")
     for name in ("qwen-files", "llama-server", "model", "lora"):
         generation.add_argument(f"--{name}", type=lambda path: Path(path).resolve(strict=True), required=True)
+    for command in (check, generation):
+        command.add_argument("--max-new-tokens", type=int, default=MAX_NEW,
+                             help="Maximum answer tokens per arm (default: %(default)s)")
     generation.add_argument("--threads", type=int, default=6)
     grading = sub.add_parser("review", help="Prepare the sealed, blinded evaluator packet")
     scoring = sub.add_parser("compare", help="Unblind complete rubric grades and aggregate the pairs")
@@ -342,9 +345,12 @@ def main():
     for command in (generation, grading, scoring):
         command.add_argument("--run-id", required=True)
     args = parser.parse_args()
+    if args.command in ("check", "generate") and args.max_new_tokens < 1:
+        parser.error("--max-new-tokens must be positive")
     if args.command == "check":
         prompts, _ = load_dossiers()
-        print(json.dumps({case: len(ids) for case, ids in tokenize_prompts(prompts, args.qwen_files).items()}))
+        tokens = tokenize_prompts(prompts, args.qwen_files, args.max_new_tokens)
+        print(json.dumps({case: len(ids) for case, ids in tokens.items()}))
         return
     if not re.fullmatch(r"[0-9]{8}-t5-comparison-[0-9]{3}", args.run_id):
         parser.error("Use YYYYMMDD-t5-comparison-NNN as the run ID")

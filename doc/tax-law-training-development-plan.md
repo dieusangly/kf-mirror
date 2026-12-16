@@ -1,8 +1,8 @@
 # Tax Law — training development plan and handoff
 
-**Revision:** 15 December 2026
+**Revision:** 16 December 2026
 
-**Status:** The T5 Runpod pilot passed its engineering gate. Two paired cases verified local generation with the adapter. A full model-quality comparison is deferred. [T5 evidence](#t5-pilot-gate) · [Local results](#t5-local-partial-result)
+**Status:** The T5 pilot passed its engineering gate. In the full local comparison at 2,048 answer tokens, the base and adapter both averaged 1.11/4. [T5 evidence](#t5-pilot-gate) · [Full comparison](#t5-local-full-result)
 
 **Audience:** project owner, Codex sessions, Tax Law experts.
 
@@ -22,7 +22,7 @@ This plan records the scope, acceptance gates and next assignment. Keep detailed
 
 ### Active next-session handoff
 
-**Local comparison.** Use the [comparison procedure](#local-t5-comparison) if a full quality evaluation is needed. The two-pair run is recorded under [T5 local results](#t5-local-partial-result).
+**Local comparison.** Use the pinned procedure to reproduce the completed comparison. [Procedure](#local-t5-comparison) · [Results and evidence](#t5-local-full-result)
 
 ## 1. Mission and scope
 
@@ -195,23 +195,25 @@ Score the conclusion, applicability, evidence fidelity, key intermediate checks 
 
 #### Local T5 comparison
 
-The CPU runner evaluates the pinned Qwen3.5-9B Q4_K_M GGUF with the T5 LoRA at scales 0 and 1. Both arms receive the same nine sealed cases and the full text and notes of each allowlisted LEGI edition. Generation uses greedy decoding and a 768-token answer cap. Qwen's separate thinking section is closed, matching the T4 chat format. The answer can include a source-backed justification. [T4 format](#student-sft-contract)
+The CPU runner evaluates the pinned Qwen3.5-9B Q4_K_M GGUF with the T5 LoRA at scales 0 and 1. Both arms receive the same nine sealed cases and the full text and notes of each allowlisted LEGI edition. Generation uses greedy decoding and the same `--max-new-tokens` cap for both arms. Qwen's separate thinking section is closed, matching the T4 format. The answer can include a source-backed justification. [T4 format](#student-sft-contract)
+
+The comparison used a **2,048-token answer cap**. The longest of the nine prompts takes 10,295 tokens, so the common ceiling in the 16,384-token context is **6,088** after reserving one token. Record stop reasons to measure how often either arm reaches the cap.
 
 Award one point per answer for each of four checks in the frozen rubric. Check the documentary conclusion, application to the decisive facts, faithful use of the applicable source, and identification of missing evidence or limits. A full pass requires four points and no critical error. The primary metric is the adapter minus base difference in mean group score, with a predeclared practical threshold of **+0.5 points out of 4**. Report full passes, critical errors and paired uncertainty alongside the mean. [Frozen rubric](../artifacts/reasoning-foundry/tax-law/20261207-t3-001/benchmark/rubric.md)
 
-The local run used a published Q4_K_M conversion identifying checkpoint revision `c202236235762e1c871ad0ccb60c8ee5ba337b9a`. Convert the T5 adapter with llama.cpp's `convert_lora_to_gguf.py --base <checkpoint-directory> --outtype f16`. The base directory can contain the pinned configuration and tokenizer files without the weight shards. Keep the llama.cpp revision, conversion commands and hashes with the run. [Runtime receipt](../artifacts/reasoning-foundry/tax-law/20261215-t5-comparison-001/runtime-provenance.json) · [Pinned GGUF distribution](https://huggingface.co/twoody/Qwen3.5-9B-GGUF/blob/b647a5938c8cf40d1c3553ddd9bf2892895f0110/Qwen3.5-9B-Q4_K_M.gguf) · [Conversion tools](https://github.com/ggml-org/llama.cpp/tree/557d16642f31c0de2a1781b6b5a2d9ab403e83c3)
+The local run used a published Q4_K_M conversion identifying checkpoint revision `c202236235762e1c871ad0ccb60c8ee5ba337b9a`. Convert the T5 adapter with llama.cpp's `convert_lora_to_gguf.py --base <checkpoint-directory> --outtype f16`. The base directory can contain the pinned configuration and tokenizer files without the weight shards. Keep the llama.cpp revision, conversion commands and hashes with the run. [Runtime receipt](../artifacts/reasoning-foundry/tax-law/20261216-t5-comparison-001/runtime-provenance.json) · [Pinned GGUF distribution](https://huggingface.co/twoody/Qwen3.5-9B-GGUF/blob/b647a5938c8cf40d1c3553ddd9bf2892895f0110/Qwen3.5-9B-Q4_K_M.gguf) · [Conversion tools](https://github.com/ggml-org/llama.cpp/tree/557d16642f31c0de2a1781b6b5a2d9ab403e83c3)
 
-From the repository root, use `R` for the local runtime cache and an unused `ID` for a new run. Keep run results and provenance under `artifacts`. Resume saved answers only with the settings and code revision pinned in that run's manifest.
+From the repository root, use `R` for the local runtime cache and `ID` for the run. Use an unused ID for a new run. Keep run results and provenance under `artifacts`. Resume saved answers with the settings and code revision pinned in that run's manifest.
 
 ```sh
 R="$PWD/.cache/tax-law/local-inference-runtime"
-ID=20261215-t5-comparison-002
+ID=20261216-t5-comparison-001
 PYTHONPATH=src .venv/bin/python -u scripts/compare_tax_law_pilot.py check \
-  --qwen-files "$R/qwen-c2022362"
+  --qwen-files "$R/qwen-c2022362" --max-new-tokens 2048
 LD_LIBRARY_PATH="$R/llama.cpp/build/bin${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
   PYTHONPATH=src .venv/bin/python -u scripts/compare_tax_law_pilot.py generate --run-id "$ID" \
   --qwen-files "$R/qwen-c2022362" --llama-server "$R/llama.cpp/build/bin/llama-server" \
-  --model "$R/base-q4_k_m.gguf" --lora "$R/t5-pilot-f16.gguf"
+  --model "$R/base-q4_k_m.gguf" --lora "$R/t5-pilot-f16.gguf" --max-new-tokens 2048
 ```
 
 In an independent evaluator session, run `review --run-id "$ID"` with the same script. Grade the paired responses in `review-packet.json` against the sealed rubric before opening `model-key.json`. Copy `grades.template.json` to `grades.json` and record the reviewer, four binary scores, justification and any critical error per response. Run `compare --run-id "$ID" --grades "$RUN/grades.json"` with `RUN=artifacts/reasoning-foundry/tax-law/$ID` to write the paired results to `comparison.json`. Refer ambiguous legal judgments for independent adjudication.
@@ -382,10 +384,18 @@ The saved pilot adapter reloaded and generated `Bonjour<|im_end|>`, passing the 
 
 The owner approved the private T4 transfer for this pilot in Europe with a USD 10 cap. The owner attributed **USD 0.245** to the run from Billing Explorer category totals, comprising USD 0.239 for GPU Cloud and USD 0.006 for storage. Pod-level attribution was unavailable in the billing view. [Run record](../artifacts/reasoning-foundry/tax-law/20261215-t5-finetune-001/run-details.txt)
 
-<a id="t5-local-partial-result"></a>
+<a id="t5-local-full-result"></a>
 
-### 2026-12-15 — Local comparison stopped after two pairs
+### 2026-12-16 — Local comparison with a 2,048-token cap
 
-The CPU run saved both arms for two régime mère-fille cases. The four saved replies processed 13,148 input tokens in full and took 22 minutes 10 seconds of inference. All four reached the 768-token output cap. [Run manifest](../artifacts/reasoning-foundry/tax-law/20261215-t5-comparison-001/manifest.json) · [Stop receipt](../artifacts/reasoning-foundry/tax-law/20261215-t5-comparison-001/stop-receipt.json)
+Run `20261216-t5-comparison-001` processed 78,680 input tokens and generated 28,331 answer tokens across all nine sealed pairs in 2 hours 29 minutes. Four replies reached the cap and 14 ended naturally. [Run manifest](../artifacts/reasoning-foundry/tax-law/20261216-t5-comparison-001/manifest.json) · [Generation receipt](../artifacts/reasoning-foundry/tax-law/20261216-t5-comparison-001/generation-receipt.json)
 
-Blinded documentary review gave the base **0.0/4** and T5 **0.5/4** on the two completed pairs. T5 earned one point for accurate source citation on the first case. Neither arm passed either case in full. The scores describe two capped pairs from one topic. [Blinded grades](../artifacts/reasoning-foundry/tax-law/20261215-t5-comparison-001/partial-grades.json) · [Partial comparison](../artifacts/reasoning-foundry/tax-law/20261215-t5-comparison-001/partial-comparison.json)
+| Metric | Base | T5 adapter |
+| --- | ---: | ---: |
+| Mean group score out of 4 | 1.11 | 1.11 |
+| Full passes out of 9 | 0 | 0 |
+| Replies with a critical error | 9 | 9 |
+| Replies at the output cap | 2 | 2 |
+| Median answer tokens | 1,602 | 1,415 |
+
+The independent blinded review found three improvements, four ties and two regressions with T5. The mean paired difference of 0.00 points is below the +0.5 practical threshold. The paired bootstrap 95% interval was −0.67 to +0.56 over nine groups. T5 earned four source-fidelity points to the base's two. It earned three points each for decision and applicability, while the base earned four each. No reply earned the uncertainty and scope point. Critical errors included conclusions unsupported by the supplied documents and rules attributed to the wrong provision. [Blinded grades](../artifacts/reasoning-foundry/tax-law/20261216-t5-comparison-001/grades.json) · [Scores by case, topic and difficulty](../artifacts/reasoning-foundry/tax-law/20261216-t5-comparison-001/comparison.json) · [Generation and criterion counts by arm](../artifacts/reasoning-foundry/tax-law/20261216-t5-comparison-001/generation-by-arm.json)

@@ -36,7 +36,7 @@ def test_paired_generation_uses_the_same_tokens_and_resumes(comparison, monkeypa
         yield request, 0
 
     monkeypatch.setattr(comparison, "local_server", server)
-    args = SimpleNamespace(llama_server=None, model=None, lora=None, threads=1)
+    args = SimpleNamespace(llama_server=None, model=None, lora=None, threads=1, max_new_tokens=2048)
     inputs = {"test": "blind facts and question"}
     tokens = {"test": [17, 18]}
     with pytest.raises(TimeoutError):
@@ -48,6 +48,7 @@ def test_paired_generation_uses_the_same_tokens_and_resumes(comparison, monkeypa
     assert {call["lora"][0]["scale"] for call in calls} == {0.0, 1.0}
     for call in calls:
         assert call["prompt"] == tokens["test"]
+        assert call["n_predict"] == 2048
         assert call["cache_prompt"] is False
     candidates = json.loads((tmp_path / "candidates.json").read_bytes())
     assert candidates[0].keys() == {"case", "prompt", "responses"}

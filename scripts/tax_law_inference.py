@@ -20,7 +20,9 @@ SEED = 3407
 CHAT_STOP = "<|im_end|>"
 
 
-def tokenize_prompts(prompts, qwen_files):
+def tokenize_prompts(prompts, qwen_files, max_new_tokens=MAX_NEW):
+    if max_new_tokens < 1:
+        raise ValueError("The answer cap must be positive")
     template, tokenizer = load_qwen(qwen_files)
     if tokenizer.token_to_id(CHAT_STOP) != CHAT_END:
         raise ValueError("Unexpected Qwen chat stop token")
@@ -32,8 +34,11 @@ def tokenize_prompts(prompts, qwen_files):
             enable_thinking=False,
         )
         ids = tokenizer.encode(rendered, add_special_tokens=False).ids
-        if ids.count(CHAT_END) != 1 or len(ids) + MAX_NEW >= CONTEXT:
-            raise ValueError(f"{case}: invalid chat prefix or insufficient context for full prompt")
+        if ids.count(CHAT_END) != 1:
+            raise ValueError(f"{case}: invalid chat prefix")
+        if len(ids) + max_new_tokens >= CONTEXT:
+            raise ValueError(f"{case}: {len(ids)} prompt tokens leave at most "
+                             f"{CONTEXT - len(ids) - 1} answer tokens")
         result[case] = ids
     return result
 
@@ -88,10 +93,10 @@ def local_server(binary, model, lora, threads, log_path):
                     process.kill()
 
 
-def generate_answer(request, ids, adapter, scale):
+def generate_answer(request, ids, adapter, scale, max_new_tokens=MAX_NEW):
     lora = [{"id": adapter, "scale": scale}]
     reply = request("completion", {
-        "prompt": ids, "n_predict": MAX_NEW, "temperature": 0.0, "seed": SEED,
+        "prompt": ids, "n_predict": max_new_tokens, "temperature": 0.0, "seed": SEED,
         "stop": [CHAT_STOP], "cache_prompt": False, "return_tokens": True,
         "lora": lora,
     })
