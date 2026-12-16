@@ -1,6 +1,6 @@
 # Tax Law T5 on Runpod
 
-Train a BF16 LoRA adapter for Qwen3.5-9B using the [12-example T4 export](../../artifacts/reasoning-foundry/tax-law/20261214-t4-export-001/sft.jsonl). This pilot checks the training pipeline and adapter reload. [Training plan](../../doc/tax-law-training-development-plan.md#student-sft-contract)
+Train a BF16 LoRA adapter for Qwen3.5-9B using the [12-example T4 export](../../artifacts/reasoning-foundry/tax-law/20261214-t4-export-001/sft.jsonl). Pilot 1 checks the training pipeline and adapter reload. [Pilot 1 training plan](../../doc/tax-law-pilot-1-training-plan.md#student-sft-contract)
 
 ## 1. Deploy the Pod
 

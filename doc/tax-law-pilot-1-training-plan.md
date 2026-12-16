@@ -1,4 +1,4 @@
-# Tax Law — training development plan and handoff
+# Tax Law — Pilot 1 training plan and handoff
 
 **Revision:** 16 December 2026
 
@@ -6,7 +6,7 @@
 
 **Audience:** project owner, Codex sessions, Tax Law experts.
 
-**Companion:** [Reasoning Foundry development plan (B1–B7)](reasoning-foundry-development-plan.md)
+**Companions:** [Reasoning Foundry development plan (B1–B7)](reasoning-foundry-development-plan.md) · [Tax Law Pilot 2 training plan](tax-law-pilot-2-training-plan.md)
 
 ## 0. Status and next session
 

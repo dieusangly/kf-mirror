@@ -21,7 +21,7 @@ from knowledge_foundry.shared.paths import REPOSITORY_ROOT
 
 LOT_ROOT = Path("artifacts/reasoning-foundry/tax-law")
 EDITION = "20261210-t3-cases-001"
-PLAN = Path("doc/tax-law-training-development-plan.md")
+PLAN = Path("doc/tax-law-pilot-1-training-plan.md")
 APPROVAL_HEADING = "**Owner approval, 14 December 2026.**"
 APPROVAL_SHA = "cd4e6741cddba1d709ec8b8fa1f8230cf9a2ed8b1460fd07a795398265307a72"
 GATE_SHA = "26b9af59eb6f66a4c54262bcb606e9e9936efa366dff3d7392c7a84099c33003"
