@@ -63,7 +63,7 @@ KF and RF are complementary logical capabilities, not mandatory separate executi
 | `reasoning_engine/runtime.py` | Optional checked symbolic execution under supported semantics; not a mandatory legal reasoning engine |
 | Contributors and `extensions.py` | Reuse admission, scoped work requests, manual agent execution, reviews, corrections, versioning and controlled releases; expose Tax Law domains, cases, difficulty and eligibility in the existing UI |
 | `knowledge_engineering/`, `retrieval/` | Optional for difficult documents and indexing; not prerequisite to Tax Law modelling |
-| `scripts/export_tax_law_pilot.py` | Qualify the exact reviewed cases, check the frozen splits and write the Qwen pilot JSONL and manifest. |
+| `scripts/export_tax_law_dataset.py replay-20261214-t4-export-001` | Replay qualification and export for the archived release `20261214-t4-export-001`. |
 
 Do not duplicate a working service or require an exhaustive ontology. Prefer native XML/HTML/JSON from publishers; preserve immutable originals and reproducible locators. Structured digital documents are not themselves a legal knowledge model.
 
@@ -365,7 +365,7 @@ The accepted T3 edition, frozen split metadata and T4 run files are Git-ignored.
 ```sh
 PYTHONPATH=src TAX_LAW_T4_QWEN_FILES="$QWEN_FILES" .venv/bin/python -B -m pytest \
   tests/reasoning_foundry/test_tax_law_pilot.py
-PYTHONPATH=src .venv/bin/python -B scripts/export_tax_law_pilot.py \
+PYTHONPATH=src .venv/bin/python -B scripts/export_tax_law_dataset.py replay-20261214-t4-export-001 \
   --run-id 20261214-t4-export-002 --qwen-files "$QWEN_FILES"
 ```
 

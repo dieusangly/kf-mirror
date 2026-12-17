@@ -1,4 +1,4 @@
-"""Qualify the pinned Tax Law T3 edition for the owner's private local Qwen pilot."""
+"""Export qualified Tax Law splits for Qwen or reproduce a pinned historical export."""
 
 import argparse
 from collections import Counter
@@ -13,18 +13,11 @@ import unicodedata
 from jinja2.sandbox import SandboxedEnvironment
 from tokenizers import Tokenizer
 
-from knowledge_foundry.applications.contributors.case_edition import read_case_edition
-from knowledge_foundry.applications.contributors.published_catalog import CASE_EDITION_SHA256
-from knowledge_foundry.reasoning_foundry.contracts import check_pins, pin_records
+from knowledge_foundry.reasoning_foundry.contracts import check_pins, pin_records, record_key
 from knowledge_foundry.shared.hashing import file_hash, stable_hash
 from knowledge_foundry.shared.paths import REPOSITORY_ROOT
 
-LOT_ROOT = Path("artifacts/reasoning-foundry/tax-law")
-EDITION = "20261210-t3-cases-001"
-PLAN = Path("doc/tax-law-pilot-1-training-plan.md")
-APPROVAL_HEADING = "**Owner approval, 14 December 2026.**"
-APPROVAL_SHA = "cd4e6741cddba1d709ec8b8fa1f8230cf9a2ed8b1460fd07a795398265307a72"
-GATE_SHA = "26b9af59eb6f66a4c54262bcb606e9e9936efa366dff3d7392c7a84099c33003"
+
 QWEN = "Qwen/Qwen3.5-9B"
 QWEN_REVISION = "c202236235762e1c871ad0ccb60c8ee5ba337b9a"
 QWEN_FILES = {
@@ -33,7 +26,6 @@ QWEN_FILES = {
 }
 TOKEN_LIMIT = 32_768
 CHAT_END = 248046
-USE = "private Qwen3.5-9B pilot dataset export"
 
 
 def pinned_bytes(path, digest):
@@ -41,58 +33,6 @@ def pinned_bytes(path, digest):
     if hashlib.sha256(data).hexdigest() != digest:
         raise ValueError(f"Unapproved or changed input: {path.name}")
     return data
-
-
-def verify_owner_approval(plan):
-    paragraphs = plan.split("\n\n")
-    matches = [p for p in paragraphs if p.startswith(APPROVAL_HEADING)]
-    if len(matches) != 1 or hashlib.sha256(matches[0].encode()).hexdigest() != APPROVAL_SHA:
-        raise PermissionError("Missing or changed Section 6 owner approval")
-
-
-def case_snapshot(row):
-    return {key: row[key] for key in ("scenario", "sha256", "group", "split", "variant_of", "task", "task_sha256")}
-
-
-def verify_split(lineage, frozen):
-    public = {row["scenario"]: case_snapshot(row) for row in frozen if row["split"] in {"train", "dev"}}
-    sealed = [row for row in frozen if row["split"] == "test"]
-    if (len(public) + len(sealed) != len(frozen)
-            or len(public) != len(lineage)
-            or public != {row["scenario"]: case_snapshot(row) for row in lineage}
-            or set(public).intersection(row["scenario"] for row in sealed)):
-        raise ValueError("Cases differ from the frozen split")
-    groups = {}
-    for row in frozen:
-        group, split = row["group"], row["split"]
-        if groups.setdefault(group, split) != split:
-            raise ValueError(f"Split overlap in {group}")
-    for row in public.values():
-        if row["variant_of"] and public[row["variant_of"]]["group"] != row["group"]:
-            raise ValueError(f"Variant left its frozen group: {row['scenario']}")
-    return len(sealed)
-
-
-def referral_index(referrals, records):
-    result = {}
-    for referral in referrals:
-        check_pins(referral["targets"], records)
-        if referral["expert_decision"] is None or referral["training_eligible"] is not True:
-            for task in referral["targets"]:
-                if records[task]["kind"] != "opportunity":
-                    raise ValueError(f"Expert referral does not target a task: {task}")
-                result.setdefault(task, []).append(referral["id"])
-    return result
-
-
-def selection(split, task_pins, referrals):
-    matches = {task: referrals[task] for task in task_pins if task in referrals}
-    reasons = []
-    if split != "train":
-        reasons.append("nontraining_split")
-    if matches:
-        reasons.append("open_expert_referral")
-    return reasons, matches
 
 
 def project(case, answer, explanation, excerpts, editions):
@@ -174,6 +114,173 @@ def duplicate_key(case):
 
 def json_bytes(data):
     return (json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode()
+
+
+SPLITS = {"train", "validation", "test"}
+
+
+def sha256(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def read_packet(path, expected_digest):
+    data = path.read_bytes()
+    if sha256(data) != expected_digest:
+        raise ValueError(f"Changed qualification packet or frozen split: {path.name}")
+    return json.loads(data)
+
+
+def frozen_cases(rows):
+    cases, groups, dossiers = {}, {}, set()
+    for row in rows:
+        pin, group, split = row["case"], row["group"], row["split"]
+        dossier = row["dossier_sha256"]
+        if split not in SPLITS or not group or pin in cases or dossier in dossiers:
+            raise ValueError(f"Invalid split or duplicate case or dossier: {pin}")
+        if groups.setdefault(group, split) != split:
+            raise ValueError(f"Case family crosses splits: {group}")
+        cases[pin] = row
+        dossiers.add(dossier)
+    for pin, row in cases.items():
+        parent = row["variant_of"]
+        if parent is not None and (parent == pin or parent not in cases
+                                   or cases[parent]["variant_of"] is not None
+                                   or cases[parent]["group"] != row["group"]):
+            raise ValueError(f"Variant does not link to a base case in its family: {pin}")
+    return cases
+
+
+def qualified_row(entry, frozen, template, tokenizer):
+    case, answer, explanation = (entry[key] for key in ("case", "answer", "explanation"))
+    pin = record_key(case)
+    review, rights = entry["review"], entry["rights"]
+    targets = pin_records((case, answer, explanation))
+    if (case["group"] != frozen["group"] or duplicate_key(case) != frozen["dossier_sha256"]
+            or targets[pin] != frozen["case_sha256"]):
+        raise ValueError(f"Case differs from the frozen split: {pin}")
+    if (answer["scenario"] != pin or explanation["scenario"] != pin
+            or explanation["reference"] != record_key(answer) or review["decision"] != "accepted"
+            or review["independent"] is not True or review["targets"] != targets):
+        raise ValueError(f"Independently accepted case, answer and explanation required: {pin}")
+    if (entry["open_holds"] != [] or rights["decision"] != "cleared" or rights["targets"] != targets
+            or not re.fullmatch(r"[0-9a-f]{64}", rights["evidence_sha256"])):
+        raise ValueError(f"Rights clearance and zero open holds required: {pin}")
+
+    excerpts, editions = entry["excerpts"], entry["editions"]
+    if (set(case["input"]["sources"]) != editions.keys()
+            or any(excerpt["source"] not in editions for excerpt in excerpts.values())):
+        raise ValueError(f"Evidence does not match the admitted source editions: {pin}")
+    row = project(case, answer, explanation, excerpts, editions)
+    line = (json.dumps(row, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n").encode()
+    return line, {
+        "case": pin,
+        "group": frozen["group"],
+        "variant_of": frozen["variant_of"],
+        "targets": targets,
+        "review_sha256": stable_hash(review),
+        "rights_evidence_sha256": rights["evidence_sha256"],
+        "sources": sorted(editions),
+        "tokens": format_counts(row, template, tokenizer),
+        "jsonl_line_sha256": sha256(line),
+    }
+
+
+def export(packet, packet_sha256, frozen_split, qwen_files, output):
+    approved = read_packet(packet, packet_sha256)
+    split = approved["split"]
+    if split not in SPLITS:
+        raise ValueError(f"Invalid dataset split: {split}")
+    frozen_sha = approved["frozen_split_sha256"]
+    frozen = frozen_cases(read_packet(frozen_split, frozen_sha)["cases"])
+    selected = {pin for pin, row in frozen.items() if row["split"] == split}
+    entries = approved["cases"]
+    pins = [record_key(entry["case"]) for entry in entries]
+    if not selected or len(pins) != len(selected) or set(pins) != selected:
+        raise ValueError("The qualification packet must cover exactly one frozen split")
+
+    template, tokenizer = load_qwen(qwen_files)
+    lines, rows = [], []
+    for pin, entry in zip(pins, entries, strict=True):
+        line, row = qualified_row(entry, frozen[pin], template, tokenizer)
+        lines.append(line)
+        rows.append(row)
+
+    filename = f"{split}.jsonl"
+    data = b"".join(lines)
+    manifest = {
+        "format": "tax-law-dataset-1", "split": split,
+        "qualification_packet_sha256": packet_sha256, "frozen_split_sha256": frozen_sha,
+        "student": {"model": QWEN, "revision": QWEN_REVISION, "file_sha256": QWEN_FILES},
+        "files": {filename: sha256(data)}, "rows": rows,
+    }
+    # Validate the whole split first. A manifest is written only after its data file.
+    output.mkdir(mode=0o700)
+    for name, content in ((filename, data), ("manifest.json", json_bytes(manifest))):
+        with (output / name).open("xb") as stream:
+            stream.write(content)
+    return output
+
+
+# Archived release 20261214-t4-export-001.
+LOT_ROOT = Path("artifacts/reasoning-foundry/tax-law")
+EDITION = "20261210-t3-cases-001"
+PLAN = Path("doc/tax-law-pilot-1-training-plan.md")
+APPROVAL_HEADING = "**Owner approval, 14 December 2026.**"
+APPROVAL_SHA = "cd4e6741cddba1d709ec8b8fa1f8230cf9a2ed8b1460fd07a795398265307a72"
+GATE_SHA = "26b9af59eb6f66a4c54262bcb606e9e9936efa366dff3d7392c7a84099c33003"
+USE = "private Qwen3.5-9B pilot dataset export"
+
+
+def verify_owner_approval(plan):
+    paragraphs = plan.split("\n\n")
+    matches = [p for p in paragraphs if p.startswith(APPROVAL_HEADING)]
+    if len(matches) != 1 or hashlib.sha256(matches[0].encode()).hexdigest() != APPROVAL_SHA:
+        raise PermissionError("Missing or changed Section 6 owner approval")
+
+
+def case_snapshot(row):
+    return {key: row[key] for key in ("scenario", "sha256", "group", "split", "variant_of", "task", "task_sha256")}
+
+
+def verify_split(lineage, frozen):
+    public = {row["scenario"]: case_snapshot(row) for row in frozen if row["split"] in {"train", "dev"}}
+    sealed = [row for row in frozen if row["split"] == "test"]
+    if (len(public) + len(sealed) != len(frozen)
+            or len(public) != len(lineage)
+            or public != {row["scenario"]: case_snapshot(row) for row in lineage}
+            or set(public).intersection(row["scenario"] for row in sealed)):
+        raise ValueError("Cases differ from the frozen split")
+    groups = {}
+    for row in frozen:
+        group, split = row["group"], row["split"]
+        if groups.setdefault(group, split) != split:
+            raise ValueError(f"Split overlap in {group}")
+    for row in public.values():
+        if row["variant_of"] and public[row["variant_of"]]["group"] != row["group"]:
+            raise ValueError(f"Variant left its frozen group: {row['scenario']}")
+    return len(sealed)
+
+
+def referral_index(referrals, records):
+    result = {}
+    for referral in referrals:
+        check_pins(referral["targets"], records)
+        if referral["expert_decision"] is None or referral["training_eligible"] is not True:
+            for task in referral["targets"]:
+                if records[task]["kind"] != "opportunity":
+                    raise ValueError(f"Expert referral does not target a task: {task}")
+                result.setdefault(task, []).append(referral["id"])
+    return result
+
+
+def selection(split, task_pins, referrals):
+    matches = {task: referrals[task] for task in task_pins if task in referrals}
+    reasons = []
+    if split != "train":
+        reasons.append("nontraining_split")
+    if matches:
+        reasons.append("open_expert_referral")
+    return reasons, matches
 
 
 def qualify(lineage, edition, referrals, source_evidence, template, tokenizer):
@@ -259,7 +366,10 @@ def coverage(ledger, manifest_rows, edition, sealed):
     }
 
 
-def export(run_id, qwen_files):
+def replay_20261214_t4_export_001(run_id, qwen_files):
+    from knowledge_foundry.applications.contributors.case_edition import read_case_edition
+    from knowledge_foundry.applications.contributors.published_catalog import CASE_EDITION_SHA256
+
     if not re.fullmatch(r"[0-9]{8}-t4-[a-z0-9-]+-[0-9]{3}", run_id):
         raise ValueError("Expected a versioned T4 run ID")
     root = REPOSITORY_ROOT.resolve()
@@ -360,9 +470,30 @@ def export(run_id, qwen_files):
     return output
 
 
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, epilog="Use export for new runs.")
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    export_parser = commands.add_parser("export", help="Export a qualified split for a new run")
+    export_parser.add_argument("--packet", required=True, type=Path, help="Qualified case packet for one split")
+    export_parser.add_argument("--packet-sha256", required=True, help="Approved packet digest from the qualification ledger")
+    export_parser.add_argument("--frozen-split", required=True, type=Path, help="Frozen case and family metadata")
+    export_parser.add_argument("--qwen-files", required=True, type=Path, help="Pinned tokenizer and template files")
+    export_parser.add_argument("--output", required=True, type=Path, help="New private directory for this split")
+
+    replay_parser = commands.add_parser(
+        "replay-20261214-t4-export-001", help="Replay only the archived release 20261214-t4-export-001",
+    )
+    replay_parser.add_argument("--run-id", required=True, help="Unused run ID for the replay output")
+    replay_parser.add_argument("--qwen-files", required=True, type=Path, help="Pinned tokenizer and template files")
+
+    args = parser.parse_args(argv)
+    if args.command == "export":
+        output = export(args.packet, args.packet_sha256, args.frozen_split, args.qwen_files, args.output)
+    else:
+        output = replay_20261214_t4_export_001(args.run_id, args.qwen_files)
+    print(output)
+
+
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--run-id", required=True)
-    parser.add_argument("--qwen-files", required=True, type=Path, help="Local pinned tokenizer and template files")
-    args = parser.parse_args()
-    print(export(args.run_id, args.qwen_files))
+    main()

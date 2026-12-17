@@ -14,7 +14,7 @@ import secrets
 from statistics import mean, quantiles
 import subprocess
 
-from export_tax_law_pilot import LOT_ROOT, QWEN, QWEN_REVISION, pinned_bytes
+from export_tax_law_dataset import LOT_ROOT, QWEN, QWEN_REVISION, pinned_bytes
 from knowledge_foundry.reasoning_foundry.sources import xml_document
 from knowledge_foundry.shared.hashing import stable_hash
 from knowledge_foundry.shared.paths import REPOSITORY_ROOT

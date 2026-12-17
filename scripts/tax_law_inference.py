@@ -11,7 +11,7 @@ import time
 from urllib.error import URLError
 from urllib.request import ProxyHandler, Request, build_opener
 
-from export_tax_law_pilot import CHAT_END, load_qwen
+from export_tax_law_dataset import CHAT_END, load_qwen
 
 
 CONTEXT = 16_384

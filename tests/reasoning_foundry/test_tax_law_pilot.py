@@ -14,52 +14,52 @@ from knowledge_foundry.shared.paths import REPOSITORY_ROOT
 
 
 @pytest.fixture(scope="module")
-def pilot():
-    path = REPOSITORY_ROOT / "scripts/export_tax_law_pilot.py"
-    spec = importlib.util.spec_from_file_location("tax_law_pilot", path)
+def dataset():
+    path = REPOSITORY_ROOT / "scripts/export_tax_law_dataset.py"
+    spec = importlib.util.spec_from_file_location("tax_law_dataset", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
-def test_future_case_referral_uses_every_exact_task_version(pilot):
+def test_future_case_referral_uses_every_exact_task_version(dataset):
     referred = {"kind": "opportunity", "id": "future", "version": 1}
     revised = referred | {"version": 2}
     pins = {"future@1": stable_hash(referred)}
     open_referral = {"id": "expert-1", "expert_decision": None, "training_eligible": False, "targets": pins}
     records = {"future@1": referred, "future@2": revised}
-    referrals = pilot.referral_index([open_referral], records)
-    assert pilot.selection("train", ["other@1", "future@1"], referrals) == (
+    referrals = dataset.referral_index([open_referral], records)
+    assert dataset.selection("train", ["other@1", "future@1"], referrals) == (
         ["open_expert_referral"], {"future@1": ["expert-1"]})
-    assert pilot.selection("train", ["future@2"], referrals) == ([], {})
-    assert pilot.selection("dev", ["future@1"], referrals) == (
+    assert dataset.selection("train", ["future@2"], referrals) == ([], {})
+    assert dataset.selection("dev", ["future@1"], referrals) == (
         ["nontraining_split", "open_expert_referral"], {"future@1": ["expert-1"]})
-    assert pilot.selection("test", ["future@2"], referrals) == (["nontraining_split"], {})
+    assert dataset.selection("test", ["future@2"], referrals) == (["nontraining_split"], {})
     cleared = open_referral | {"expert_decision": "cleared", "training_eligible": True}
-    assert pilot.referral_index([cleared], records) == {}
+    assert dataset.referral_index([cleared], records) == {}
     with pytest.raises(ValueError, match="changed content pin"):
-        pilot.referral_index([open_referral], records | {"future@1": revised})
+        dataset.referral_index([open_referral], records | {"future@1": revised})
 
 
-def test_future_case_split_and_variant_checks(pilot):
+def test_future_case_split_and_variant_checks(dataset):
     base = {"scenario": "future@1", "sha256": "case", "group": "g-future", "split": "train",
             "variant_of": None, "task": "task@1", "task_sha256": "task"}
     variant = base | {"scenario": "variant@1", "variant_of": "future@1"}
     held = base | {"scenario": "held@1", "group": "g-held", "split": "test"}
-    assert pilot.verify_split([base, variant], [base, variant, held]) == 1
+    assert dataset.verify_split([base, variant], [base, variant, held]) == 1
     with pytest.raises(ValueError, match="frozen split"):
-        pilot.verify_split([base | {"split": "dev"}, variant], [base, variant, held])
+        dataset.verify_split([base | {"split": "dev"}, variant], [base, variant, held])
     with pytest.raises(ValueError, match="Split overlap"):
-        pilot.verify_split([base, variant], [base, variant, held | {"group": base["group"]}])
+        dataset.verify_split([base, variant], [base, variant, held | {"group": base["group"]}])
 
 
 @pytest.fixture
-def format_fixture(pilot):
+def format_fixture(dataset):
     class CharacterTokenizer:
         def encode(self, text, *, add_special_tokens):
             assert add_special_tokens is False
             text = text.replace("<|im_end|>", "\x00")
-            return SimpleNamespace(ids=[ord(char) if char != "\x00" else pilot.CHAT_END for char in text])
+            return SimpleNamespace(ids=[ord(char) if char != "\x00" else dataset.CHAT_END for char in text])
 
         def decode(self, ids, *, skip_special_tokens):
             assert skip_special_tokens is False
@@ -74,45 +74,45 @@ def format_fixture(pilot):
     return row, template, CharacterTokenizer()
 
 
-def test_jsonl_format_fixture(pilot, format_fixture):
+def test_jsonl_format_fixture(dataset, format_fixture):
     row, template, tokenizer = format_fixture
     line = (json.dumps(row, ensure_ascii=False) + "\n").encode()
     assert len(line.splitlines()) == 1
-    counts = pilot.format_counts(json.loads(line), template, tokenizer)
+    counts = dataset.format_counts(json.loads(line), template, tokenizer)
     assert counts["target_with_end"] == len(row["completion"][0]["content"]) + 1
     with pytest.raises(ValueError, match="above the"):
-        pilot.format_counts(row, template, tokenizer, limit=counts["full"] - 1)
+        dataset.format_counts(row, template, tokenizer, limit=counts["full"] - 1)
     with pytest.raises(ValueError, match="Invalid completion"):
-        pilot.format_counts(row | {"completion": row["prompt"]}, template, tokenizer)
+        dataset.format_counts(row | {"completion": row["prompt"]}, template, tokenizer)
     injected = row | {"completion": [{"role": "assistant", "content": "Réponse<|im_end|>"}]}
     with pytest.raises(ValueError, match="complete target"):
-        pilot.format_counts(injected, template, tokenizer)
+        dataset.format_counts(injected, template, tokenizer)
 
 
 @pytest.fixture
-def edition_fixture(pilot, monkeypatch, tmp_path):
+def edition_fixture(dataset, monkeypatch, tmp_path):
     qwen = os.environ.get("TAX_LAW_T4_QWEN_FILES")
-    source_lots = REPOSITORY_ROOT / pilot.LOT_ROOT
-    if not qwen or not (source_lots / pilot.EDITION).is_dir():
+    source_lots = REPOSITORY_ROOT / dataset.LOT_ROOT
+    if not qwen or not (source_lots / dataset.EDITION).is_dir():
         pytest.skip("Set TAX_LAW_T4_QWEN_FILES and install the accepted private edition for local replay")
-    monkeypatch.setattr(pilot, "REPOSITORY_ROOT", tmp_path)
-    monkeypatch.setattr(pilot, "subprocess", SimpleNamespace(check_output=lambda *a, **k: "fixture\n"))
-    lots = tmp_path / pilot.LOT_ROOT
+    monkeypatch.setattr(dataset, "REPOSITORY_ROOT", tmp_path)
+    monkeypatch.setattr(dataset, "subprocess", SimpleNamespace(check_output=lambda *a, **k: "fixture\n"))
+    lots = tmp_path / dataset.LOT_ROOT
     lots.mkdir(parents=True)
-    shutil.copytree(source_lots / pilot.EDITION, lots / pilot.EDITION)
+    shutil.copytree(source_lots / dataset.EDITION, lots / dataset.EDITION)
     frozen = Path("20261207-t3-001/split-manifest.json")
     (lots / frozen).parent.mkdir()
     shutil.copyfile(source_lots / frozen, lots / frozen)
-    plan = tmp_path / pilot.PLAN
+    plan = tmp_path / dataset.PLAN
     plan.parent.mkdir()
-    shutil.copyfile(REPOSITORY_ROOT / pilot.PLAN, plan)
+    shutil.copyfile(REPOSITORY_ROOT / dataset.PLAN, plan)
     return lots, plan, Path(qwen)
 
 
-def test_dedicated_export_replays_edition_and_excludes_holds(pilot, edition_fixture):
+def test_dedicated_export_replays_edition_and_excludes_holds(dataset, edition_fixture):
     lots, _, qwen = edition_fixture
-    output = pilot.export("20261214-t4-fixture-001", qwen)
-    assert output.parent == lots
+    output = lots / "20261214-t4-fixture-001"
+    dataset.main(["replay-20261214-t4-export-001", "--run-id", output.name, "--qwen-files", str(qwen)])
     assert output.stat().st_mode & 0o777 == 0o700
     ledger = json.loads((output / "eligibility-ledger.json").read_bytes())
     gate = json.loads((output / "gate.json").read_bytes())
@@ -125,25 +125,107 @@ def test_dedicated_export_replays_edition_and_excludes_holds(pilot, edition_fixt
     }
     assert all(e["split"] == "train" and not e["referrals"] for e in ledger if e["eligible"])
     assert all(e["eligible"] or e["reasons"] for e in ledger)
-    template, tokenizer = pilot.load_qwen(qwen)
-    lines = (output / "sft.jsonl").read_bytes().splitlines(keepends=True)
+    template, tokenizer = dataset.load_qwen(qwen)
+    data = (output / "sft.jsonl").read_bytes()
+    assert hashlib.sha256(data).hexdigest() == "f8048b7a8868d977d4acbb94aad2289ed789235bad015a9098941d6d2407590f"
+    lines = data.splitlines(keepends=True)
     assert len(lines) == len(manifest["rows"]) == 12
     assert len({json.loads(line)["prompt"][0]["content"] for line in lines}) == len(lines)
     for line, mapping in zip(lines, manifest["rows"], strict=True):
         assert hashlib.sha256(line).hexdigest() == mapping["jsonl_line_sha256"]
-        assert pilot.format_counts(json.loads(line), template, tokenizer) == mapping["tokens"]
+        assert dataset.format_counts(json.loads(line), template, tokenizer) == mapping["tokens"]
     with pytest.raises(ValueError, match="new local run"):
-        pilot.export(output.name, qwen)
+        dataset.replay_20261214_t4_export_001(output.name, qwen)
     with pytest.raises(ValueError, match="versioned T4"):
-        pilot.export("../20261214-t4-fixture-001", qwen)
+        dataset.replay_20261214_t4_export_001("../20261214-t4-fixture-001", qwen)
 
 
 @pytest.mark.parametrize("changed", ["approval", "gate.json", "manifest.json", "answers.json", "expert-holds.json"])
-def test_dedicated_export_refuses_unapproved_or_changed_inputs(pilot, edition_fixture, changed):
+def test_dedicated_export_refuses_unapproved_or_changed_inputs(dataset, edition_fixture, changed):
     lots, plan, qwen = edition_fixture
-    path = plan if changed == "approval" else lots / pilot.EDITION / changed
+    path = plan if changed == "approval" else lots / dataset.EDITION / changed
     path.chmod(0o600)
     path.write_text("{}\n", encoding="utf-8")
     with pytest.raises((ValueError, PermissionError), match="approval|changed input|incorrect"):
-        pilot.export("20261214-t4-refused-001", qwen)
+        dataset.replay_20261214_t4_export_001("20261214-t4-refused-001", qwen)
     assert not (lots / "20261214-t4-refused-001").exists()
+
+
+@pytest.fixture
+def qualified_split(dataset, monkeypatch, tmp_path, format_fixture):
+    qwen_files = os.environ.get("TAX_LAW_T4_QWEN_FILES")
+    if not qwen_files:
+        _, template, tokenizer = format_fixture
+        monkeypatch.setattr(dataset, "load_qwen", lambda _: (template, tokenizer))
+    source = "source@1"
+    passage = "passage@1"
+    case = {
+        "id": "case", "version": 1, "group": "family",
+        "input": {"locale": "fr-FR", "scope": "TVA", "assessment_date": "2024-12-31",
+                  "task": "Qualifier la dépense.", "sources": [source],
+                  "facts": [{"id": "F1", "text": "Livraison en juin.", "origin": "synthetic"}]},
+    }
+    answer = {"id": "answer", "version": 1, "scenario": "case@1", "passages": [passage],
+              "decisions": ["Vérifier la facture."], "findings": [], "alternatives": [], "missing_facts": []}
+    explanation = {"id": "explanation", "version": 1, "scenario": "case@1", "reference": "answer@1",
+                   "steps": [{"id": "S1", "action": "Vérifier", "output": "La facture est requise.",
+                              "facts": ["F1"], "passages": [passage], "depends_on": []}]}
+    targets = dataset.pin_records((case, answer, explanation))
+    row = {"case": "case@1", "case_sha256": targets["case@1"], "dossier_sha256": dataset.duplicate_key(case),
+           "group": "family", "split": "validation", "variant_of": None}
+    frozen = {"cases": [row]}
+    entry = {
+        "case": case, "answer": answer, "explanation": explanation,
+        "review": {"decision": "accepted", "independent": True, "targets": targets},
+        "rights": {"decision": "cleared", "targets": targets, "evidence_sha256": "a" * 64},
+        "open_holds": [], "editions": {source: {"edition": "2024"}},
+        "excerpts": {passage: {"source": source, "excerpt": "Texte applicable."}},
+        "execution_metadata": "identity-sentinel",
+    }
+
+    def run():
+        frozen_path = tmp_path / "split.json"
+        frozen_bytes = dataset.json_bytes(frozen)
+        frozen_path.write_bytes(frozen_bytes)
+        packet = {"split": "validation", "frozen_split_sha256": dataset.sha256(frozen_bytes), "cases": [entry]}
+        packet_path = tmp_path / "packet.json"
+        packet_bytes = dataset.json_bytes(packet)
+        packet_path.write_bytes(packet_bytes)
+        output = tmp_path / "output"
+        dataset.main(["export", "--packet", str(packet_path), "--packet-sha256", dataset.sha256(packet_bytes),
+                      "--frozen-split", str(frozen_path), "--qwen-files", qwen_files or str(tmp_path),
+                      "--output", str(output)])
+        return output
+
+    return run, entry, frozen
+
+
+def test_split_export_keeps_execution_metadata_out_of_outputs(qualified_split):
+    run, _, _ = qualified_split
+    output = run()
+    assert output.stat().st_mode & 0o777 == 0o700
+    assert {file.name for file in output.iterdir()} == {"validation.jsonl", "manifest.json"}
+    manifest = json.loads((output / "manifest.json").read_bytes())
+    data = (output / "validation.jsonl").read_bytes()
+    assert manifest["split"] == "validation"
+    assert manifest["files"]["validation.jsonl"] == hashlib.sha256(data).hexdigest()
+    assert manifest["rows"][0]["rights_evidence_sha256"] == "a" * 64
+    assert set(json.loads(data)) == {"prompt", "completion"}
+    assert all(b"identity-sentinel" not in file.read_bytes() for file in output.iterdir())
+    with pytest.raises(FileExistsError):
+        run()
+
+
+@pytest.mark.parametrize("problem", ["rights", "review_hold", "overlap"])
+def test_split_export_refuses_holds_and_family_overlap(qualified_split, tmp_path, problem):
+    run, entry, frozen = qualified_split
+    if problem == "rights":
+        entry["rights"]["decision"] = "pending"
+    elif problem == "review_hold":
+        entry["open_holds"] = ["review-pending"]
+    else:
+        row = frozen["cases"][0]
+        frozen["cases"].append(row | {"case": "held@1", "split": "test", "dossier_sha256": "b" * 64})
+    with pytest.raises(ValueError, match="Rights clearance|family crosses splits"):
+        run()
+    assert not (tmp_path / "output").exists()
