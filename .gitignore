@@ -13,4 +13,4 @@ __pycache__/
 **/artifacts/*
 !/artifacts/README.md
 /.cache/tax-law/
-scripts/runpod-training/run-details.txt
+scripts/runpod-training/**/run-details.txt

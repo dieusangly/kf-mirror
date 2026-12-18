@@ -1,0 +1,47 @@
+Tax Law T5 — Run details
+Fill in deployment and results before packaging the archive.
+After termination, record actual charges in the local copy of this file.
+
+Run ID = [your T5 run ID]
+Runpod Pod ID = [RUNPOD_POD_ID or Pod details]
+Runpod data center = [RUNPOD_DC_ID or Pod details]
+Approved region = Europe
+Private T4 export transfer = Approved by owner for this pilot
+Approved total budget = USD 10.00
+
+GPU = 1 x NVIDIA A40, 48 GB
+Quoted GPU rate = USD 0.59 per hour
+Pricing Summary total = [USD per hour shown at deployment]
+Container image = [full repository:tag from the Container Image field]
+Persistent storage = [Volume disk, 60 GB recommended; record actual selection]
+Container disk = [actual size in GB]
+Working directory = /workspace/tax-law-t5
+
+Base model = Qwen/Qwen3.5-9B
+Model revision = c202236235762e1c871ad0ccb60c8ee5ba337b9a
+Training = BF16 LoRA with Unsloth
+Runtime = [framework versions and GPU driver from the logs]
+Sequence limit = 2048 tokens
+T4 export = 20261214-t4-export-001/sft.jsonl
+Expected SHA-256 = f8048b7a8868d977d4acbb94aad2289ed789235bad015a9098941d6d2407590f
+Smoke test = Shortest and longest rows, 3295 input tokens
+Pilot = One epoch on all 12 rows, 19449 input tokens
+
+Pod start time = [date, time, zone]
+Smoke test result = [pass or failure and reason]
+Pilot result = [pass or failure and reason]
+Adapter reload and chat termination = [pass or failure and reason]
+Evidence = gpu.txt, requirements-runpod.txt, smoke.log, pilot.log, verify.log
+
+Runpod billing
+Billing window start = [date, time, zone]
+Billing window end = [date, time, zone]
+Pod terminated at = [date, time, zone]
+Charges checked at = [date, time, zone]
+Estimated run cost = [USD and basis, if known]
+Actual GPU charge = [USD]
+Actual Pod disk charge = [USD]
+Separate persistent-volume charge = [USD or N/A]
+Other run charges = [USD or N/A]
+Actual total charged = [USD]
+Billing source = [account balance or Runpod Billing Explorer]

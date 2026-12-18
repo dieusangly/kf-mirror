@@ -16,7 +16,7 @@ import common as c
 import generate as g
 import train as t
 
-CACHE = Path(__file__).resolve().parents[2] / ".cache/tax-law/local-inference-runtime/qwen-c2022362"
+CACHE = Path(__file__).resolve().parents[3] / ".cache/tax-law/local-inference-runtime/qwen-c2022362"
 
 
 def prompt(i):

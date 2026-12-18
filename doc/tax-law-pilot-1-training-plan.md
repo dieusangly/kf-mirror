@@ -283,7 +283,7 @@ After compute approval, pin the 12-example T4 export, model revision, trainer, r
 
 **Deliverables** include the reproducible configuration, dataset and model pins, adapter, runtime, memory and cost results, and any failures. The pilot passes when training completes and the adapter reloads with correct termination. [Model-quality evaluation](#52-independent-evaluation) can follow the pilot. Deployment or publication requires a separate decision.
 
-[Runpod procedure](../scripts/runpod-training/README.md) · [Completed run](#t5-pilot-gate)
+[Runpod procedure](../scripts/runpod-training/tax-law-pilot-1/README.md) · [Completed run](#t5-pilot-gate)
 
 ## 7. Operating protocol, acceptance and adaptive handoff
 
