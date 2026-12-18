@@ -1,49 +1,90 @@
-# Tax Law T5 on Runpod
+# Tax Law Pilot 2 · private RunPod runbook
 
-Train a BF16 LoRA adapter for Qwen3.5-9B using the [12-example T4 export](../../artifacts/reasoning-foundry/tax-law/20261214-t4-export-001/sft.jsonl). Pilot 1 checks the training pipeline and adapter reload. [Pilot 1 training plan](../../doc/tax-law-pilot-1-training-plan.md#student-sft-contract)
+The owner runs **1 and 2 on one private pod**. Stop billing before offline grading. **3 is for a new private pod after selection**, with the sealed evaluator. [Plan and rights](../../doc/tax-law-pilot-2-training-plan.md#rights-confirmation) · [T4 manifest](../../artifacts/reasoning-foundry/tax-law-pilot-2/20261218-t4-export-001/manifest.json)
 
-## 1. Deploy the Pod
+## Before either rental
 
-Choose **Secure Cloud → On-Demand → 1 × A40 48 GB** in Europe. Use the **Runpod PyTorch** template with **JupyterLab**, and select **Volume disk (Legacy), 60 GB** under Persistent storage. Confirm the price fits the approved **USD 10 total cap**. Use **Connect → JupyterLab (8888) → Terminal**. [Runpod storage options](https://docs.runpod.io/pods/storage/types)
+1. Start a fresh [run record](run-details-example.txt) named `run-details.txt`. Record region, image, GPU and all charges. Check the live regional quote, previous charges and a reserve for test. **US$20 covers both pods together**, including storage, setup, transfers and retries. The [plan's estimates](../../doc/tax-law-pilot-2-training-plan.md#time-cost-and-artifact-paths) are scenarios. Set an alarm before the shutdown deadline and leave time to download.
+2. Use the RunPod website, private Secure Cloud on demand, **one A40 48 GB**. Choose a JupyterLab image with Python 3.12, venv and a CUDA 13.0 compatible driver. Use the same image for both rentals. Allow 80 GB pod-local workspace for weights, environment and archives. Avoid shared or persistent network volumes. Use authenticated JupyterLab only. Keep the terminal attended at budget prompts.
+3. In JupyterLab create a clean `/workspace/pilot2` and upload the following files with the exact names and subdirectories. Keep all other material local. Open a terminal. The commands install the [pinned packages](requirements.txt) in a private venv, check tool hashes and capture the runtime.
 
-## 2. Upload and install
+| Rental | Upload under `/workspace/pilot2/` |
+| --- | --- |
+| Both | `common.py`, `generate.py`, `run.sh`, `requirements.txt`, `tools.sha256` from this folder and the new `run-details.txt` |
+| T5.2 only | `train.py` and **only** [train/train.jsonl](../../artifacts/reasoning-foundry/tax-law-pilot-2/20261218-t4-export-001/train/train.jsonl) and [validation/validation.jsonl](../../artifacts/reasoning-foundry/tax-law-pilot-2/20261218-t4-export-001/validation/validation.jsonl) from T4 |
+| T5.3 only | The five files under `test-input/` specified in step 3. No training or validation data. |
 
-In the Pod terminal, run:
+**Budget checks.** Compute available hours as (20 − charges accrued − test reserve − remaining fixed charges) / all-in hourly rate in USD. For the last rental set the reserve to zero. At smoke, allow 2,296,098 / observed training tokens per second, plus scoring, reloads and transfer time. Add 525 × smoke seconds per answer. After the first batch of either generation run, multiply remaining answers by elapsed batch seconds / completed answers. Convert seconds to hours. Update the record and monitor actual throughput, storage and billing throughout. A cold smoke step can be slow. If the projection no longer fits, interrupt, preserve partial results privately and terminate before the deadline. Obtain approval before exceeding the cap.
 
-```bash
-mkdir -p /workspace/tax-law-t5
-cd /workspace/tax-law-t5
-export HF_HOME="$PWD/hf-cache"
-python -m pip install unsloth
-python -m pip freeze > requirements-runpod.txt
-nvidia-smi > gpu.txt
-```
-
-Upload `train.py`, `run-details-example.txt`, and the T4 `sft.jsonl` to that directory using JupyterLab. Keep the development and sealed benchmark files local. Copy the example to `run-details.txt` and fill in the Pod ID, datacenter, image tag, and pricing from the console.
-
-## 3. Check, train, and verify
-
-Run each command after the previous one succeeds. Keep the same terminal so the model cache is reused.
+## 1 · Smoke and train both trials
 
 ```bash
-set -o pipefail
-python -u train.py check
-python -u train.py smoke 2>&1 | tee smoke.log
-python -u train.py pilot 2>&1 | tee pilot.log
-python -u train.py verify 2>&1 | tee verify.log
+cd /workspace/pilot2 && bash run.sh train
 ```
 
-The check compares the export hash and verifies that the loss covers only the reviewed assistant answer and the chat terminator. The smoke test uses the shortest and longest rows. The pilot starts a fresh adapter and processes **19,449 tokens**. Verification reloads the saved adapter and checks that generation stops on `<|im_end|>`. If the smoke test runs out of GPU memory, preserve the 2,048-token limit so every row stays intact.
+Check the printed hashes against the run record. Expect **300 train** (622–2,786 tokens) and **75 validation** (847–3,809). The script checks the pinned tokenizer and template, the complete decoded targets and the 4,096-token total limit. A disposable smoke adapter uses the shortest and longest training rows. It scores the validation extremes, checks loss and weight updates, reloads, verifies termination and times three validation prompts. Check peak memory and the budget, then type `TRAIN` once. There is no grading break.
 
-## 4. Download and record the cost
+Each trial reloads `Qwen/Qwen3.5-9B` at `c202236235762e1c871ad0ccb60c8ee5ba337b9a` with a fresh BF16 PEFT LoRA, AdamW and constant schedule. Rank and alpha 16, dropout 0, seed 3407, microbatch 1, accumulation 2, 150 updates per epoch, no packing. Only train rows update weights. Compare initial and epoch-order hashes in `results/training.json`. Check `results/checkpoints/{5e-5,1e-4}/` for `steps.jsonl`, `metrics.json` and `epoch-1` through `epoch-3`. Expect token-weighted validation loss and exact next-token accuracy before and after each epoch, including the answer terminator. Keep every adapter. If training fails, preserve logs and partial checkpoints. The command refuses to overwrite trials.
 
-Fill in the results in `run-details.txt`, then package the outputs:
+## 2 · Generate validation answers on the same pod
+
+After the trainer exits and both trials succeed, run immediately.
 
 ```bash
-tar -czf tax-law-t5-results.tar.gz \
-  pilot smoke train.py run-details.txt smoke.log pilot.log verify.log \
-  gpu.txt requirements-runpod.txt
-sha256sum tax-law-t5-results.tar.gz
+cd /workspace/pilot2 && bash run.sh validation
 ```
 
-Download the archive, compare its checksum locally, and confirm it contains `pilot/adapter_model.safetensors` and `pilot/adapter_config.json`. Then terminate the Pod. After termination, fill the billing section in your local `run-details.txt` using [Runpod Billing Explorer](https://docs.runpod.io/accounts-billing/billing#view-spending-history). Once the checksum matches, you can retain the extracted results folder.
+The runner verifies all six adapter pairs, loads the base once and reloads a clean base for each adapter. IDs `v001`–`v075` follow validation file order. Only user prompts enter generation. Expect **525 unique pairs** (75 base and 450 adapter). Download, verify and terminate before selection.
+
+**Both generation commands** use greedy decoding in batches of three, thinking disabled, no truncation. Each prompt must fit 16,384 tokens with 4,096 new tokens reserved. Length includes the stop token when present. A `length` stop marks a cap hit. At the first committed batch, check the budget and type `CONTINUE`. Rerun the same generation command after interruption. It checks hashes, discards only an unfinished final line and fills missing pairs. Never run two writers. On a mismatch or duplicate, preserve the files and investigate before continuing. Never rerun training to resume generation.
+
+## 3 · After selection only, on a separate private pod
+
+Freeze the checkpoint and settings **before opening test inputs**. In the sealed workspace, prepare exactly these five files. Send no `test.jsonl`, references, rubrics, mappings, packets, reserves, other adapters or prior results. Inspect prompt content under seal. Schema checks alone cannot detect an answer embedded in user text.
+
+- `test-input/selection.json` contains only `checkpoint` (for example `5e-5/epoch-2`), `adapter_sha256` (that key's value in `generation.json` → `models`) and `settings_sha256` from the same file. The adapter hash binds both filenames and their SHA-256 values.
+- `test-input/adapter/adapter_config.json` and `test-input/adapter/adapter_model.safetensors` are the selected pair.
+- `test-input/prompts.jsonl` contains 100 unique records shaped like `{"id":"0123456789abcdef0123456789abcdef","prompt":[{"role":"user","content":"…"}]}`. Use independent random 32-character lowercase hex IDs. Include only questions, facts and permitted evidence. Verify rendered lengths under seal with `common.Chat(...).prompt`.
+- `test-input/prompts.sha256` contains just the verified hex digest of the prompt file. Keep the ID map sealed.
+
+```bash
+cd /workspace/pilot2 && bash run.sh test
+```
+
+Expect **200 unique pairs** (100 base and 100 selected). Return the archive and checksum **directly to the sealed workspace**. Keep the test record and case-level outputs there.
+
+## Download, verify and shut down each pod
+
+After the final count, download `pilot2-validation.tar.gz` or `pilot2-test.tar.gz` and its matching `.sha256` from JupyterLab. Compare the digest with the terminal value. On the local machine use a **new private directory**, mode 0700, files 0600. For validation use `artifacts/reasoning-foundry/tax-law-pilot-2/YYYYMMDD-t5-finetune-001/`. For test work only under seal. From the download directory set `REPO` to the absolute checkout path and `QWEN_FILES` to the pinned local tokenizer folder. Use `SPLIT=validation` and `INPUTS` pointing to the T4 export root, or under seal `SPLIT=test` and `INPUTS` pointing to the prepared `test-input` directory.
+
+```bash
+(
+  set -eu
+  umask 077
+  archive="pilot2-${SPLIT}.tar.gz"
+  sha256sum -c "$archive.sha256"
+  test ! -e results
+  tar -xzf "$archive"
+  (cd results && sha256sum --quiet -c SHA256SUMS)
+  cmp results/tools.sha256 "$REPO/scripts/runpod-training/tools.sha256"
+  (cd results/tools && sha256sum --quiet --ignore-missing -c ../tools.sha256)
+  "$REPO/.venv/bin/python" -B "$REPO/scripts/runpod-training/generate.py" "$SPLIT" --verify results \
+    --inputs "$INPUTS" --qwen-files "$QWEN_FILES"
+  cp results/run-details.txt run-details.txt
+)
+```
+
+Confirm the adapter pairs and metrics for T5.2, plus `answers.jsonl`, `generation.json`, logs, runtime and record for each rental. Keep the checksummed copy unchanged. After verification remove remote inputs, outputs, archives and caches, empty JupyterLab trash and **terminate** the pod in the [console](https://docs.runpod.io/pods/manage-pods). Confirm deletion and no leftover [storage](https://docs.runpod.io/pods/storage/types). Stopped pods can still incur disk charges. Fill in the local record using [billing history](https://docs.runpod.io/accounts-billing/billing#view-spending-history), including all retries and cumulative cost.
+
+## T5.1 local replay
+
+From the repository root, use `QWEN_FILES=.cache/tax-law/local-inference-runtime/qwen-c2022362` or an equivalent pinned folder. The first check reads only the two private splits and their manifests. Tests use synthetic records, tensors and adapter bytes. Neither command loads model weights.
+
+```bash
+export QWEN_FILES="$PWD/.cache/tax-law/local-inference-runtime/qwen-c2022362"
+.venv/bin/python -B scripts/runpod-training/common.py \
+  artifacts/reasoning-foundry/tax-law-pilot-2/20261218-t4-export-001 "$QWEN_FILES"
+.venv/bin/python -B scripts/runpod-training/test_pilot.py -v
+```
+
+**GPU checks pending** include package installation on the pod, CUDA and BF16 compatibility, actual training and validation memory fit, finite loss, LoRA updates, save and reload, chat termination, generation throughput, cap hits and cost. No model-quality result is implied by these checks.

@@ -1,158 +1,220 @@
-"""Check and train the pinned Tax Law T5 pilot."""
+"""Run the disposable smoke check, then both independent Pilot 2 trials."""
 
-import argparse
+import gc
 import hashlib
-import json
-import math
+import random
+import tempfile
+import time
 from pathlib import Path
 
+import torch
 
-MODEL = "Qwen/Qwen3.5-9B"
-REVISION = "c202236235762e1c871ad0ccb60c8ee5ba337b9a"
-DATA_SHA256 = "f8048b7a8868d977d4acbb94aad2289ed789235bad015a9098941d6d2407590f"
-LIMIT = 2048
-CHAT_END = 248046
-PAD = 248044
+from common import (
+    EPOCHS, PAD, RATES, RESULTS, REVISION, SEED, SPLITS, Chat, adapter_hash,
+    digest, encode, load_base, load_splits, require, write_json,
+)
 
-
-def render(tokenizer, messages, generation_prompt):
-    text = tokenizer.apply_chat_template(
-        messages, tokenize=False, enable_thinking=False,
-        add_generation_prompt=generation_prompt,
-    )
-    return tokenizer.encode(text, add_special_tokens=False)
+ACCUMULATION = 2
+TARGETS = r"model\.language_model\.layers\.\d+\.(self_attn\.[qkvo]_proj|mlp\.(gate|up|down)_proj)"
 
 
-def prepare_examples(dataset):
-    from transformers import AutoTokenizer, default_data_collator
-
-    raw = dataset.read_bytes()
-    if hashlib.sha256(raw).hexdigest() != DATA_SHA256:
-        raise ValueError(f"{dataset} does not match the pinned T4 export")
-    tokenizer = AutoTokenizer.from_pretrained(MODEL, revision=REVISION)
-    if tokenizer.convert_tokens_to_ids("<|im_end|>") != CHAT_END or tokenizer.pad_token_id != PAD:
-        raise ValueError("Unexpected Qwen chat terminator or padding token")
-
-    examples = []
-    for line_number, line in enumerate(raw.decode("utf-8").splitlines(), start=1):
-        row = json.loads(line)
-        prefix = render(tokenizer, row["prompt"], True)
-        ids = render(tokenizer, row["prompt"] + row["completion"], False)
-        start = len(prefix)
-        if ids[:start] != prefix or len(ids) > LIMIT:
-            raise ValueError(f"Row {line_number} has a different prompt prefix or exceeds {LIMIT} tokens")
-        end = ids.index(CHAT_END, start) + 1
-        labels = [-100] * start + ids[start:end] + [-100] * (len(ids) - end)
-        example = {"input_ids": ids, "attention_mask": [1] * len(ids), "labels": labels}
-        batch_labels = default_data_collator([example])["labels"][0]
-        scored = batch_labels[batch_labels != -100].tolist()
-        decoded = tokenizer.decode(scored, clean_up_tokenization_spaces=False)
-        if decoded != row["completion"][0]["content"] + "<|im_end|>":
-            raise ValueError(f"Row {line_number} has an incomplete or incorrectly masked answer")
-        examples.append(example)
-
-    lengths = [len(example["input_ids"]) for example in examples]
-    print(f"Label check passed on {len(examples)} rows: {min(lengths)}–{max(lengths)} tokens, {sum(lengths)} total.")
-    return tokenizer, examples
+def batch(example, width):
+    ids, labels = example["input_ids"], example["labels"]
+    pad = width - len(ids)
+    require(pad >= 0, "Truncation forbidden")
+    return {
+        "input_ids": [ids + [PAD] * pad],
+        "attention_mask": [[1] * len(ids) + [0] * pad],
+        "labels": [labels + [-100] * pad],
+    }
 
 
-def load_base(loader, dtype):
-    model, _ = loader.from_pretrained(
-        model_name=MODEL, revision=REVISION, use_exact_model_name=True,
-        max_seq_length=LIMIT, dtype=dtype,
-        load_in_4bit=False, load_in_16bit=True,
-    )
-    return model
+def targets(labels):
+    # Logit at j predicts token j+1. Skip the entire prefix and masked suffix.
+    positions = (labels[0, 1:] != -100).nonzero().flatten()
+    return positions, labels[0, positions + 1]
 
 
-def train(mode, dataset, loader, torch):
-    from transformers import Trainer, TrainingArguments, default_data_collator
+def measure(logits, expected):
+    loss = torch.nn.functional.cross_entropy(logits.float(), expected, reduction="sum")
+    require(torch.isfinite(loss).item(), "Non-finite answer loss")
+    return loss, (logits.argmax(-1) == expected).sum().item(), expected.numel()
 
-    if Path(mode).exists():
-        raise FileExistsError(f"{mode}/ already exists. Move it before retrying.")
-    tokenizer, examples = prepare_examples(dataset)
-    if mode == "smoke":
-        ordered = sorted(examples, key=lambda example: len(example["input_ids"]))
-        examples = [ordered[0], ordered[-1]]
 
-    model = loader.get_peft_model(
-        load_base(loader, torch.bfloat16),
-        r=16, lora_alpha=16, lora_dropout=0, bias="none",
-        target_modules=["q_proj", "k_proj", "v_proj", "o_proj",
-                        "gate_proj", "up_proj", "down_proj"],
-        use_gradient_checkpointing="unsloth", random_state=3407,
-    )
+def forward(model, example):
+    inputs = {k: torch.tensor(v, device=model.device)
+              for k, v in batch(example, len(example["input_ids"])).items()}
+    positions, expected = targets(inputs.pop("labels"))
+    logits = model(**inputs, logits_to_keep=positions, use_cache=False).logits[0]
+    return measure(logits, expected)
+
+
+def metrics(loss, correct, count):
+    return {"loss": loss / count, "accuracy": correct / count, "tokens": count}
+
+
+@torch.no_grad()
+def score(model, examples):
+    model.eval()
+    total = correct = count = 0
+    for ex in examples:
+        loss, hits, size = forward(model, ex)
+        total += loss.item()
+        correct += hits
+        count += size
+    return metrics(total, correct, count)
+
+
+def order(size, epoch):
+    indices = list(range(size))
+    random.Random(SEED + epoch).shuffle(indices)
+    return indices
+
+
+def fresh_trial(rate):
+    from peft import LoraConfig, get_peft_model
+    from transformers import set_seed
+
+    base = load_base()
+    base.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+    config = LoraConfig(task_type="CAUSAL_LM", r=16, lora_alpha=16, lora_dropout=0,
+                        bias="none", target_modules=TARGETS, revision=REVISION)
+    set_seed(SEED)
+    model = get_peft_model(base, config, autocast_adapter_dtype=False)
     model.peft_config["default"].revision = REVISION
-    weights = [parameter for name, parameter in model.named_parameters() if "lora_B" in name]
-    if not weights or any(torch.count_nonzero(weight).item() for weight in weights):
-        raise RuntimeError("Expected new zero-initialized LoRA B weights")
-
-    trainer = Trainer(
-        model=model, train_dataset=examples, data_collator=default_data_collator,
-        args=TrainingArguments(
-            output_dir=mode, per_device_train_batch_size=1,
-            gradient_accumulation_steps=1 if mode == "smoke" else 2,
-            num_train_epochs=1, learning_rate=5e-5, lr_scheduler_type="constant",
-            bf16=True, optim="adamw_torch", seed=3407, logging_steps=1,
-            logging_nan_inf_filter=False, save_strategy="no", report_to="none",
-            remove_unused_columns=False, label_names=["labels"],
-        ),
-    )
-    result = trainer.train()
-    losses = [log["loss"] for log in trainer.state.log_history if "loss" in log]
-    if not all(math.isfinite(loss) for loss in [*losses, result.training_loss]):
-        raise RuntimeError("Training returned a non-finite loss")
-    if not any(torch.count_nonzero(weight).item() for weight in weights):
-        raise RuntimeError("Training did not update LoRA weights")
-
-    tokens = sum(len(example["input_ids"]) for example in examples)
-    result.metrics["input_tokens"] = tokens
-    result.metrics["input_tokens_per_second"] = tokens / result.metrics["train_runtime"]
-    result.metrics["peak_vram_reserved_gib"] = round(torch.cuda.max_memory_reserved() / 2**30, 2)
-    trainer.save_model(mode)
-    tokenizer.save_pretrained(mode)
-    trainer.save_metrics(mode, result.metrics)
-    print(result.metrics)
+    params = {name: p for name, p in model.named_parameters() if p.requires_grad}
+    require(params and all("lora_" in n and p.dtype == torch.bfloat16 for n, p in params.items()),
+            "Expected only BF16 LoRA parameters")
+    b_weights = [p for n, p in params.items() if "lora_B" in n]
+    require(b_weights and not any(p.count_nonzero().item() for p in b_weights), "LoRA was not fresh")
+    initial = hashlib.sha256()
+    for name, p in params.items():
+        initial.update(name.encode())
+        initial.update(p.detach().cpu().view(torch.uint8).numpy().tobytes())
+    optimizer = torch.optim.AdamW(params.values(), lr=rate, weight_decay=0)
+    scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lambda _: 1.0)
+    return model, b_weights, initial.hexdigest(), optimizer, scheduler
 
 
-def verify(loader, torch):
-    from peft import PeftModel
-    from transformers import AutoTokenizer
+def train_epoch(model, examples, indices, optimizer, scheduler, log):
+    model.train()
+    started = time.monotonic()
+    total = tokens = inputs = 0
+    for offset in range(0, len(indices), ACCUMULATION):
+        pair = [examples[i] for i in indices[offset:offset + ACCUMULATION]]
+        size = sum(v != -100 for ex in pair for v in ex["labels"])
+        optimizer.zero_grad(set_to_none=True)
+        step_loss = 0
+        for ex in pair:
+            loss, _, _ = forward(model, ex)
+            (loss / size).backward()
+            step_loss += loss.item()
+            inputs += len(ex["input_ids"])
+        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)
+        optimizer.step()
+        scheduler.step()
+        tokens += size
+        total += step_loss
+        log({"step": scheduler.last_epoch, "loss": step_loss / size, "tokens": size})
+    torch.cuda.synchronize()
+    elapsed = time.monotonic() - started
+    return {"train_loss": total / tokens, "tokens": tokens, "seconds": elapsed,
+            "input_tokens_per_second": inputs / elapsed,
+            "peak_reserved_gib": torch.cuda.max_memory_reserved() / 2**30}
 
-    tokenizer = AutoTokenizer.from_pretrained("pilot")
-    model = PeftModel.from_pretrained(load_base(loader, torch.bfloat16), "pilot")
-    loader.for_inference(model)
-    prompt = [{"role": "user", "content": "Répondez uniquement par le mot Bonjour."}]
-    ids = torch.tensor([render(tokenizer, prompt, True)], device=model.device)
-    with torch.inference_mode():
-        output = model.generate(
-            input_ids=ids, attention_mask=torch.ones_like(ids), max_new_tokens=64,
-            do_sample=False, eos_token_id=CHAT_END, pad_token_id=PAD,
-        )
-    answer = output[0, ids.shape[1]:].tolist()
-    if not answer or answer[-1] != CHAT_END:
-        raise RuntimeError("Reloaded adapter did not generate <|im_end|> within 64 tokens")
-    print("Adapter reloaded and stopped correctly:", tokenizer.decode(answer))
+
+def extremes(examples):
+    ordered = sorted(examples, key=lambda x: len(x["input_ids"]))
+    return [ordered[0], ordered[-1]]
+
+
+def run_trial(data, rate, folder, smoke=False, expected_initial=None):
+    torch.cuda.reset_peak_memory_stats()
+    model, weights, initial, optimizer, scheduler = fresh_trial(RATES[rate])
+    require(expected_initial is None or initial == expected_initial, "Different initial LoRA weights")
+    train, validation = data["train"], data["validation"]
+    if smoke:
+        train, validation = extremes(train), extremes(validation)
+    folder.mkdir()
+    record = {"lr": RATES[rate], "initial_sha256": initial, "epochs": []}
+    record["before"] = score(model, validation)
+    print(rate, "before", record["before"])
+    with (folder / "steps.jsonl").open("xb") as steps:
+        for epoch in ((1,) if smoke else EPOCHS):
+            indices = order(len(train), epoch)
+
+            def log(values):
+                steps.write(encode({"epoch": epoch, **values}) + b"\n")
+                steps.flush()
+                if values["step"] % 10 == 0:
+                    print(rate, epoch, values)
+
+            result = train_epoch(model, train, indices, optimizer, scheduler, log)
+            require(any(p.count_nonzero().item() for p in weights), "No LoRA update")
+            require(all(torch.isfinite(p).all().item() for p in model.parameters() if p.requires_grad),
+                    "Non-finite LoRA weights")
+            checkpoint = folder / f"epoch-{epoch}"
+            model.save_pretrained(checkpoint, safe_serialization=True, save_embedding_layers=False)
+            result.update(epoch=epoch, order_sha256=digest(indices), adapter_sha256=adapter_hash(checkpoint),
+                          validation=score(model, validation))
+            print(rate, result)
+            record["epochs"].append(result)
+            write_json(folder / "metrics.json", record)
+    return record
+
+
+def release():
+    gc.collect()
+    torch.cuda.empty_cache()
+
+
+def smoke_test(data, chat):
+    from generate import BATCH, generate_batch, inference_model
+
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp) / "smoke"
+        smoke = run_trial(data, "5e-5", folder, smoke=True)
+        release()
+        model = inference_model(folder / "epoch-1")
+        probe = chat.prompt([{"role": "user", "content": "Répondez uniquement par le mot Bonjour."}])
+        require(generate_batch(model, chat, [probe])[0]["stop"] == "im_end", "Reload failed to terminate")
+        # A disposable adapter times representative validation prompts without creating baseline records.
+        examples = sorted(data["validation"], key=lambda ex: ex["prompt_length"])
+        sample = [examples[i * (len(examples) - 1) // (BATCH - 1)] for i in range(BATCH)]
+        prompts = [ex["input_ids"][:ex["prompt_length"]] for ex in sample]
+        started = time.monotonic()
+        answers = generate_batch(model, chat, prompts)
+        smoke["seconds_per_answer"] = (time.monotonic() - started) / len(answers)
+        smoke["generated_tokens"] = [a["new_tokens"] for a in answers]
+        smoke["peak_reserved_gib"] = torch.cuda.max_memory_reserved() / 2**30
+        print("Smoke including reload and stop passed", smoke)
+        write_json(RESULTS / "smoke.json", smoke)
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["check", "smoke", "pilot", "verify"])
-    parser.add_argument("--dataset", type=Path, default=Path("sft.jsonl"))
-    args = parser.parse_args()
-    if args.mode == "check":
-        prepare_examples(args.dataset)
-        return
-
-    from unsloth import FastLanguageModel
-    import torch
-
-    if not torch.cuda.is_available() or not torch.cuda.is_bf16_supported():
-        parser.exit(1, "An NVIDIA CUDA GPU with BF16 support is required.\n")
-    if args.mode == "verify":
-        verify(FastLanguageModel, torch)
-    else:
-        train(args.mode, args.dataset, FastLanguageModel, torch)
+    require(not (RESULTS / "checkpoints").exists(), "Existing training run. Do not overwrite or resume trials.")
+    chat = Chat()
+    data = load_splits(Path("."), chat)
+    smoke_test(data, chat)
+    release()
+    require(input("Check smoke timings and $20 combined budget. Type TRAIN to start BOTH trials: ") == "TRAIN",
+            "Training cancelled")
+    root = RESULTS / "checkpoints"
+    root.mkdir()
+    trials = {}
+    initial = None
+    for rate in RATES:
+        trials[rate] = run_trial(data, rate, root / rate, expected_initial=initial)
+        initial = trials[rate]["initial_sha256"]
+        release()
+    fingerprints = {tuple(row["order_sha256"] for row in trial["epochs"]) for trial in trials.values()}
+    require(len(fingerprints) == 1, "Trial orders differ")
+    write_json(RESULTS / "training.json", {
+        "revision": REVISION, "splits": SPLITS, "seed": SEED, "micro_batch": 1,
+        "accumulation": ACCUMULATION, "scheduler": "constant", "optimizer": "AdamW",
+        "trials": trials,
+    })
+    print("Both trials complete. Run validation now.")
 
 
 if __name__ == "__main__":
