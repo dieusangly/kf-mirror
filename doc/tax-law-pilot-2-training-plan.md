@@ -9,23 +9,34 @@
 | T3 · Draft and review | Passed · 18 Dec 2026 | 475 exact versions independently accepted (300 train, 75 validation, 100 sealed test). All 45 quota cells met, 415 families confined to one split, 60 single-change train variants, no unresolved reviews or replacements. [Private cases and replay](../artifacts/reasoning-foundry/tax-law-pilot-2/20261218-t3-cases-001/README.md) · [Train and validation checks](../artifacts/reasoning-foundry/tax-law-pilot-2/20261218-t3-cases-001/checks.json) · [Review decisions outside test](../artifacts/reasoning-foundry/tax-law-pilot-2/20261218-t3-cases-001/decisions.json) |
 | T4 · Qualify and export | Passed · 18 Dec 2026 | 475 reviewed versions qualified, frozen and verified after export (300 train, 75 validation, 100 sealed test). All 45 quotas met. No duplicates, cross-split families, open holds or replacements. [Gate](../artifacts/reasoning-foundry/tax-law-pilot-2/20261218-t4-export-001/qualification-gate.json) · [Private manifest](../artifacts/reasoning-foundry/tax-law-pilot-2/20261218-t4-export-001/manifest.json) · [Coverage and token lengths](../artifacts/reasoning-foundry/tax-law-pilot-2/20261218-t4-export-001/coverage.json) · [Checksums and replay](../artifacts/reasoning-foundry/tax-law-pilot-2/20261218-t4-export-001/README.md) |
 | T5.1 · Prepare locally | Passed locally · 18 Dec 2026 | Both T4 file hashes and all 375 row hashes, lengths, prefixes and decoded labels verified. No shared families or duplicate prompts. [Runbook and local replay](../scripts/runpod-training/tax-law-pilot-2/README.md) · [Synthetic tests](../scripts/runpod-training/tax-law-pilot-2/test_pilot.py) · [Tool hashes](../scripts/runpod-training/tax-law-pilot-2/tools.sha256). GPU smoke checks passed in T5.2. |
-| T5.2 · Train and generate validation answers | Execution passed · 21 Dec 2026 | Both trials completed with matching initial adapter and epoch-order hashes. Six adapters, eight validation metric sets, 525 unique answers (4 cap hits) and all checksums verified locally. US$1.81 observed spend through generation. Termination and final billing confirmation pending. [Run record](../artifacts/reasoning-foundry/tax-law-pilot-2/20261221-t5-finetune-001/run-details.txt) · [Results and checksums](../artifacts/reasoning-foundry/tax-law-pilot-2/20261221-t5-finetune-001/results/SHA256SUMS) |
+| T5.2 · Train and generate validation answers | Execution passed · 21 Dec 2026 | Both trials completed with matching initial adapter and epoch-order hashes. Six adapters, eight validation metric sets, 525 unique answers (4 cap hits) and all checksums verified locally. [Remaining work](#remaining-work) · [Run record](../artifacts/reasoning-foundry/tax-law-pilot-2/20261221-t5-finetune-001/run-details.txt) · [Results and checksums](../artifacts/reasoning-foundry/tax-law-pilot-2/20261221-t5-finetune-001/results/SHA256SUMS) |
 | T5.3 · Validation selection | Frozen · 21 Dec 2026 | 525 blind grades verified. `1e-4/epoch-2` led all six checkpoints with 1.80/4 versus 1.08 for base (+0.72 paired). No tie-break needed. Of 75 answers, 23 passed fully, 38 had critical errors and none hit the cap. [Comparison by sujet](../artifacts/reasoning-foundry/tax-law-pilot-2/20261221-t5-selection-001/report.md) · [Frozen pins](../artifacts/reasoning-foundry/tax-law-pilot-2/20261221-t5-selection-001/selection.json) · [Private evidence and replay](../artifacts/reasoning-foundry/tax-law-pilot-2/20261221-t5-selection-001/README.md) |
-| T5.3 · Sealed evaluation | Next · preparation only | Test inputs remain sealed. Private inference and paired grading follow in separate steps. |
+| T5.3 · Sealed test preparation | Passed · 21 Dec 2026 | All 100 prompts matched their sources and used unique random IDs. All 15 quota cells, checksums and leakage checks passed. Every prompt fit the 16,384-token context with 4,096 tokens reserved for output. |
+| T5.3 · Private test inference | Verified · 21 Dec 2026 | Verified all 200 unique answers against the model, prompt and settings hashes. Archive and extracted file checksums passed. The owner confirmed test pod termination. |
+| T5.3 · Blind test grading | Complete · 21 Dec 2026 | Graded 100 pairs and independently verified the totals. [Test results](#sealed-test-results) · [Time and cost](#time-cost-and-artifact-paths) |
 
-## Next action
+## Sealed test results
 
-**T5.3 · Sealed test preparation only** — The sealed evaluator verifies the freeze before opening test inputs and follows the [input contract](../scripts/runpod-training/tax-law-pilot-2/README.md#3--after-selection-only-on-a-separate-private-pod). The owner still needs to confirm T5.2 termination and final charges in the [run record](../artifacts/reasoning-foundry/tax-law-pilot-2/20261221-t5-finetune-001/run-details.txt) before another rental.
+The frozen `1e-4/epoch-2` adapter averaged **1.48/4** versus **1.33/4** for the base model. The paired gain fell from +0.72 on validation to **+0.15 on test**. Full passes rose from 2 to 22, but **57 of 100 adapter answers contained a critical error**. These results do not support unsupervised use for tax decisions.
 
-**Copyable prompt for the sealed evaluator**
+Higher/equal/lower compares the adapter’s score with the base score on each case. The last three columns show **base/adapter** counts. Each answer counts once under Critical if it contains any critical error. Both capped answers are included.
 
-```text
-Read doc/tax-law-pilot-2-training-plan.md. Execute T5.3 sealed test preparation only under the repository LOOP workflow. Work in the sealed evaluation workspace. Keep all test content and case-level evidence there.
+| Sujet | Pairs | Base | Adapter | Paired Δ | Higher/equal/lower | Full passes | Critical | Cap hits |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Overall | 100 | 1.33 | 1.48 | +0.15 | 39/27/34 | 2/22 | 95/57 | 2/0 |
+| Régime mère-fille | 20 | 1.35 | 1.35 | 0.00 | 8/5/7 | 0/5 | 20/11 | 2/0 |
+| Déductibilité des charges | 20 | 1.75 | 1.50 | -0.25 | 5/9/6 | 2/4 | 18/12 | 0/0 |
+| Déficits fiscaux | 20 | 1.20 | 1.35 | +0.15 | 8/4/8 | 0/2 | 20/10 | 0/0 |
+| TVA — droit à déduction | 20 | 1.30 | 1.05 | -0.25 | 6/4/10 | 0/4 | 18/16 | 0/0 |
+| Procédures fiscales | 20 | 1.05 | 2.15 | +1.10 | 12/5/3 | 0/7 | 19/8 | 0/0 |
 
-1. Before opening test inputs, verify the checksums in artifacts/reasoning-foundry/tax-law-pilot-2/20261221-t5-selection-001/ and its three-field selection.json against 20261221-t5-finetune-001/results/generation.json, the pinned generation tools and the saved 1e-4/epoch-2 adapter pair. Stop on any mismatch. Preserve the frozen choice.
-2. Under seal, verify the T4 test export and its pins. Follow section 3 of scripts/runpod-training/tax-law-pilot-2/README.md to prepare the five test-input files. Use 100 unique random opaque IDs. Include only questions, facts and permitted evidence in the prompts. Keep the ID map, references, grading materials, packets and reserves outside the transfer package and under seal.
-3. Check every prompt against its source, inspect for reference leakage, verify rendered lengths with the full output allowance, and verify checksums and coverage. Report aggregate readiness only. Stop before any upload, GPU rental, inference or grading.
-```
+The largest gain was in procédures fiscales (+1.10). The adapter lost 0.25 points each on déductibilité des charges and TVA. It earned more points for evidence and limits (43 vs 4) and faithful citation (33 vs 18), but fewer for applying the law to the facts (38 vs 67) and reaching supported conclusions (34 vs 44).
+
+Three AI reviewers divided the cases, with one reviewer grading both answers per case using the [validation rubric](#t53--codex-selects-the-checkpoint-and-grades-the-comparison). Answer order was randomized within each pair. Style and length remained visible. Model identities stayed hidden until grades were frozen. The independent check verified arithmetic only. Reviewer agreement was not measured.
+
+## Remaining work
+
+Reconcile both rentals against billing history, confirm T5.2 termination and check for residual storage. Keep the test run record and case-level evidence under seal.
 
 ## Objective
 
@@ -143,22 +154,27 @@ Use the same rubric for validation and test. Award one point each for the suppor
 
 ## Time, cost, and artifact paths
 
-The [T4 measurements](../artifacts/reasoning-foundry/tax-law-pilot-2/20261218-t4-export-001/coverage.json) give **382,683 train tokens per epoch**, **1,148,049 per trial** and **2,296,098 across both trials** before padding. Allow 200–270 training tokens/s. [RunPod lists the A40](https://www.runpod.io/gpu-models/a40) at **US$0.59/hour** for Secure Cloud on demand as checked on 18 December 2026. Confirm the regional price in the console before each rental.
+The [T4 measurements](../artifacts/reasoning-foundry/tax-law-pilot-2/20261218-t4-export-001/coverage.json) give **382,683 train tokens per epoch**, **1,148,049 per trial** and **2,296,098 across both trials** before padding. The original estimate assumed 200–270 input tokens/s. The A40 averaged **667 input tokens/s** across six timed epochs.
 
-| Two three-epoch trials and one final comparison | Estimated GPU minutes |
-| --- | ---: |
-| T5.2 setup, smoke tests, validation scoring, checkpoint saves and transfers · conservative allowance of 45–75 minutes per trial | 90–150 |
-| Training · three epochs at each learning rate | 142–191 |
-| Validation generation · 75 base answers and 450 checkpoint answers | 88–263 |
-| T5.3 inference pod setup, reload and transfers | 15–30 |
-| Test generation · 100 base answers and 100 selected-adapter answers | 33–100 |
-| **Total across both rentals, rounded after summing** | **368–734 minutes (US$3.61–7.22 GPU only)** |
+| Stage | Original estimate (min) | Recorded time (min) |
+| --- | ---: | ---: |
+| T5.2 setup, smoke tests, validation scoring, checkpoint saves and transfers | 90–150 | No separate timer |
+| [Training](../artifacts/reasoning-foundry/tax-law-pilot-2/20261221-t5-finetune-001/results/training.json) · three epochs at each learning rate | 142–191 | 57.33 |
+| [Validation generation](../artifacts/reasoning-foundry/tax-law-pilot-2/20261221-t5-finetune-001/results/validation.log) · 75 base and 450 checkpoint answers | 88–263 | 83.74 |
+| **T5.2 total** | **320–604** | **~178 elapsed** |
+| T5.3 inference pod setup, reload and transfers | 15–30 | No separate timer |
+| Test generation · 100 base and 100 selected-adapter answers | 33–100 | 74.84 |
+| **T5.3 total** | **48–130** | **~90 observed** |
+| **Both rentals** | **368–734** | **~268 observed** |
 
-Generation times are planning scenarios. They assume **10–30 elapsed seconds per completed answer** across a batch, including prompt processing. For example, 1,500 new tokens on average at 50–150 aggregate output tokens/s gives this range. Pilot 1 averaged about 1,574 generated tokens with a lower cap. T5.2 A40 generation averaged 39.83 seconds per base answer and 3.31–6.91 seconds per checkpoint answer in batches of three. Actual test times remain unmeasured. Longer answers can exceed these estimates. Recalculate from timed batches using elapsed seconds divided by answers completed, then multiply by remaining answers.
+The observation windows on 21 December approximate elapsed time. The batch timings exclude setup, model reloads and budget pauses.
 
-**The RunPod spending cap is US$20 total for Pilot 2**, including GPU time, storage and other pod charges across both rentals. The remaining allowance covers slower generation, retries and non-GPU charges.
+- [T5.2](../artifacts/reasoning-foundry/tax-law-pilot-2/20261221-t5-finetune-001/run-details.txt#L47-L54) ran from about 10:18 to 13:16 CET. Training and validation generation totaled 141.07 minutes. Validation averaged 39.83 s per base answer and 3.31–6.91 s per checkpoint answer in batches of three.
+- T5.3 balance readings covered 16:00–17:30 CET. The final answer file was written at 17:31:48. Across 68 batches, the base took **67.95 minutes** (40.77 s/answer) and the adapter **6.89 minutes** (4.14 s/answer).
 
-Before each rental, check cumulative spend, reserve funds for test inference and set a shutdown deadline. Recalculate after the smoke test and first generation batch. Obtain approval before exceeding the total cap. Grade offline after terminating each pod.
+**The US$20 cap covers both rentals**, including storage and other charges. The original GPU-only estimate of US$3.61–7.22 used the [RunPod A40 rate](https://www.runpod.io/gpu-models/a40) of US$0.59/hour checked on 18 December 2026.
+
+The balance fell **US$2.89** overall. The two observed windows accounted for US$1.81 and US$0.99 respectively. The US$0.09 between them remains unattributed. If all three amounts belong to Pilot 2 and no further charges apply, US$17.11 remains. See [remaining work](#remaining-work) for billing checks.
 
 Store new outputs under `artifacts/reasoning-foundry/tax-law-pilot-2/` in dated run directories such as `YYYYMMDD-t3-cases-001`, `YYYYMMDD-t4-export-001`, and `YYYYMMDD-t5-finetune-001`. Apply the repository’s private-artifact handling to the new root when creating the runs. [Artifact policy](../artifacts/README.md)
 
