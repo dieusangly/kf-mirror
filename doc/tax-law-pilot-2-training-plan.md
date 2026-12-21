@@ -8,18 +8,31 @@
 | T2 · Case briefs | Passed · 18 Dec 2026 | 475 release briefs and 100 reserves. All 45 quota cells have replacements. All 575 briefs have dated source support. The 515 families stay within splits, with 60 train-only variants. Sealed test totals are 100 release and 25 reserve. [Private briefs and replay](../artifacts/reasoning-foundry/tax-law-pilot-2/20261218-t2-briefs-001/README.md) · [Quota and source checks](../artifacts/reasoning-foundry/tax-law-pilot-2/20261218-t2-briefs-001/checks.json) |
 | T3 · Draft and review | Passed · 18 Dec 2026 | 475 exact versions independently accepted (300 train, 75 validation, 100 sealed test). All 45 quota cells met, 415 families confined to one split, 60 single-change train variants, no unresolved reviews or replacements. [Private cases and replay](../artifacts/reasoning-foundry/tax-law-pilot-2/20261218-t3-cases-001/README.md) · [Train and validation checks](../artifacts/reasoning-foundry/tax-law-pilot-2/20261218-t3-cases-001/checks.json) · [Review decisions outside test](../artifacts/reasoning-foundry/tax-law-pilot-2/20261218-t3-cases-001/decisions.json) |
 | T4 · Qualify and export | Passed · 18 Dec 2026 | 475 reviewed versions qualified, frozen and verified after export (300 train, 75 validation, 100 sealed test). All 45 quotas met. No duplicates, cross-split families, open holds or replacements. [Gate](../artifacts/reasoning-foundry/tax-law-pilot-2/20261218-t4-export-001/qualification-gate.json) · [Private manifest](../artifacts/reasoning-foundry/tax-law-pilot-2/20261218-t4-export-001/manifest.json) · [Coverage and token lengths](../artifacts/reasoning-foundry/tax-law-pilot-2/20261218-t4-export-001/coverage.json) · [Checksums and replay](../artifacts/reasoning-foundry/tax-law-pilot-2/20261218-t4-export-001/README.md) |
-| T5.1 · Prepare locally | Passed locally · 18 Dec 2026 | Both T4 file hashes and all 375 row hashes, lengths, prefixes and decoded labels verified. No shared families or duplicate prompts. [Runbook and local replay](../scripts/runpod-training/tax-law-pilot-2/README.md) · [Synthetic tests](../scripts/runpod-training/tax-law-pilot-2/test_pilot.py) · [Tool hashes](../scripts/runpod-training/tax-law-pilot-2/tools.sha256). GPU checks pending. |
-| T5.2 · Train and generate validation answers | Next · owner | Run commands 1 and 2 on one private A40. Return six adapters, metrics, 525 answers, logs and the [run record](../scripts/runpod-training/tax-law-pilot-2/run-details-example.txt). |
-| T5.3 · Select and evaluate | Pending | Codex grades validation and freezes the choice. The owner runs test inference on a separate private pod. Codex grades the returned answers under seal. |
+| T5.1 · Prepare locally | Passed locally · 18 Dec 2026 | Both T4 file hashes and all 375 row hashes, lengths, prefixes and decoded labels verified. No shared families or duplicate prompts. [Runbook and local replay](../scripts/runpod-training/tax-law-pilot-2/README.md) · [Synthetic tests](../scripts/runpod-training/tax-law-pilot-2/test_pilot.py) · [Tool hashes](../scripts/runpod-training/tax-law-pilot-2/tools.sha256). GPU smoke checks passed in T5.2. |
+| T5.2 · Train and generate validation answers | Execution passed · 21 Dec 2026 | Both trials completed with matching initial adapter and epoch-order hashes. Six adapters, eight validation metric sets, 525 unique answers (4 cap hits) and all checksums verified locally. US$1.81 observed spend through generation. Termination and final billing confirmation pending. [Run record](../artifacts/reasoning-foundry/tax-law-pilot-2/20261221-t5-finetune-001/run-details.txt) · [Results and checksums](../artifacts/reasoning-foundry/tax-law-pilot-2/20261221-t5-finetune-001/results/SHA256SUMS) |
+| T5.3 · Select and evaluate | Next · validation grading | Codex grades all 525 validation answers blind and freezes the chosen checkpoint. Sealed test preparation, private inference and grading follow in a separate handoff. |
 
 ## Next action
 
-**T5.2 · Owner checklist** — [JupyterLab runbook, uploads and copyable commands](../scripts/runpod-training/tax-law-pilot-2/README.md)
+**T5.3 · Offline validation grading and checkpoint selection** — Start a fresh Codex session with **GPT-6.3 Astra, High reasoning** (Medium if High is unavailable). [Model and reasoning guidance](https://learn.chatgpt.com/docs/models#pick-a-reasoning-effort)
 
-1. Check cumulative charges against the US$20 cap, reserve test funds and set a shutdown deadline. Deploy one private A40 48 GB and upload only the listed tools, record and two approved T4 JSONL files.
-2. Run command 1. Check the smoke results, timings and revised cost before starting both trials. Let `5e-5` and `1e-4` finish in order without grading.
-3. On the same pod, run command 2. Recheck cost at the first batch. Verify 75 base and 450 checkpoint answers.
-4. Download and verify the archive, remove remote copies, terminate the pod and record actual charges. Hand off the private results for offline selection. Keep the sealed workspace closed and defer command 3 until T5.3 selection is frozen.
+Owner confirms T5.2 pod termination and final charges in the [run record](../artifacts/reasoning-foundry/tax-law-pilot-2/20261221-t5-finetune-001/run-details.txt). Grading uses the downloaded results offline.
+
+**Copyable prompt**
+
+```text
+Read doc/tax-law-pilot-2-training-plan.md. Execute T5.3 validation grading and checkpoint selection only, including freezing the selected adapter and generation settings. Work autonomously within this scope using the repository LOOP workflow. You may delegate disjoint blind grading batches to subagents.
+
+Use the T4 private validation JSONL and its pinned metadata from artifacts/reasoning-foundry/tax-law-pilot-2/20261218-t4-export-001/ and the verified results in artifacts/reasoning-foundry/tax-law-pilot-2/20261221-t5-finetune-001/results/.
+
+1. Recheck hashes, exact prompt alignment, six adapter pins and coverage of all 525 answers. Keep the archived results unchanged and the sealed workspace closed.
+2. Prepare private blind grading packets for all 75 cases. Provide each grader with the question, facts, permitted dated sources, reviewed reference answer and explanation, and the seven candidate answers in independently shuffled order with randomly assigned opaque IDs. Start fresh grading agents without coordinator history or access instructions for the original outputs. Give graders only the blind packets and rubric. Keep the identity mapping, learning rates, epochs, model labels and validation metrics separate until all grades are complete.
+3. Apply each of the four binary legal rubric criteria from T5.3 to every candidate, record reasons and any critical error, and save completed batches so interrupted grading can resume. Check that each of the 525 candidates has exactly one complete grade. Use the case evidence and reference substantively for every grade.
+4. After grading is complete, unblind and compare all seven models. Report mean scores out of 4, paired differences versus base, full passes, critical errors and cap hits overall and by sujet. Select the highest mean rubric score among the six checkpoints, breaking ties by lower validation loss. If both criteria tie exactly, report the tie for an owner decision.
+5. Save the private grading packets, mapping, complete grades, reproducible aggregation, rationale and hashes in a dated YYYYMMDD-t5-selection-001 artifact directory. Freeze selection.json with exactly checkpoint, adapter_sha256 and settings_sha256, verified against generation.json and the saved adapter. Keep execution identities and Codex model/reasoning settings out of the evidence files.
+
+Update Status and Next action with the selection result and the handoff for sealed test preparation. Stop before accessing any sealed test material, generating test prompts, renting another GPU or running inference.
+```
 
 ## Objective
 
@@ -148,7 +161,7 @@ The [T4 measurements](../artifacts/reasoning-foundry/tax-law-pilot-2/20261218-t4
 | Test generation · 100 base answers and 100 selected-adapter answers | 33–100 |
 | **Total across both rentals, rounded after summing** | **368–734 minutes (US$3.61–7.22 GPU only)** |
 
-Generation times are planning scenarios. They assume **10–30 elapsed seconds per completed answer** across a batch, including prompt processing. For example, 1,500 new tokens on average at 50–150 aggregate output tokens/s gives this range. Pilot 1 averaged about 1,574 generated tokens with a lower cap. Pilot 2 A40 inference speed and answer lengths are unmeasured. Longer answers can exceed these estimates. Recalculate from timed batches using elapsed seconds divided by answers completed, then multiply by remaining answers.
+Generation times are planning scenarios. They assume **10–30 elapsed seconds per completed answer** across a batch, including prompt processing. For example, 1,500 new tokens on average at 50–150 aggregate output tokens/s gives this range. Pilot 1 averaged about 1,574 generated tokens with a lower cap. T5.2 A40 generation averaged 39.83 seconds per base answer and 3.31–6.91 seconds per checkpoint answer in batches of three. Actual test times remain unmeasured. Longer answers can exceed these estimates. Recalculate from timed batches using elapsed seconds divided by answers completed, then multiply by remaining answers.
 
 **The RunPod spending cap is US$20 total for Pilot 2**, including GPU time, storage and other pod charges across both rentals. The remaining allowance covers slower generation, retries and non-GPU charges.
 
