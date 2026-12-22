@@ -355,8 +355,9 @@ runpy.run_path('examples/reasoning-foundry/manual_fixture.py',run_name='__main__
 """,
         [
             str(canary),
-            str(ROOT / "artifacts/db/contributions.sqlite3"),
+            str(ROOT / "artifacts/db/corpus-lcb-ft.sqlite3"),
             str(ROOT / "artifacts/reasoning-foundry/tax-law/foundry.sqlite3"),
+            str(ROOT / "artifacts/reasoning-foundry/tax-law-pilot-2/foundry.sqlite3"),
         ],
         packages=DISTRIBUTIONS,
     )

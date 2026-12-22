@@ -33,15 +33,15 @@ Le serveur Python et le fichier SQLite sont alors sur le poste local.
    contributeurs accèdent à l’application dans leur navigateur.
 
 ```sh
-.venv/bin/python apps/contributors/app.py --store /srv/corpus-lcb-ft/contributions.sqlite3 --create-user camille@example.org --name "Camille Durand"
-.venv/bin/python apps/contributors/app.py --store /srv/corpus-lcb-ft/contributions.sqlite3 --public-origin https://corpus.example.org
+.venv/bin/python apps/contributors/app.py --store /srv/corpus-lcb-ft/corpus-lcb-ft.sqlite3 --create-user camille@example.org --name "Camille Durand"
+.venv/bin/python apps/contributors/app.py --store /srv/corpus-lcb-ft/corpus-lcb-ft.sqlite3 --public-origin https://corpus.example.org
 ```
 
 Pour le pilote partagé, **le serveur Python et le fichier SQLite résident
 sur le même serveur**. SQLite est un fichier utilisé par l’application. Il
 contient les comptes, les dépôts, les avis et les propositions. En local,
 l’application utilise par défaut
-`artifacts/db/contributions.sqlite3`. L’option `--port` change le
+`artifacts/db/corpus-lcb-ft.sqlite3`. L’option `--port` change le
 port d’écoute.
 
 Le serveur HTTP actuel convient aux essais et au pilote à accès restreint.

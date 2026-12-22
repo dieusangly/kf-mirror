@@ -254,8 +254,8 @@ def main(surface='corpus'):
     is_foundry = surface == 'foundry'
     parser.add_argument('--port', type=int, default=8505 if is_foundry else 8503)
     artifacts = ROOT / 'artifacts'
-    store = (artifacts / 'reasoning-foundry' / 'tax-law' / 'foundry.sqlite3' if is_foundry
-             else artifacts / 'db' / 'contributions.sqlite3')
+    store = (artifacts / 'reasoning-foundry' / 'tax-law-pilot-2' / 'foundry.sqlite3' if is_foundry
+             else artifacts / 'db' / 'corpus-lcb-ft.sqlite3')
     parser.add_argument('--store', type=Path, default=store)
     parser.add_argument('--public-origin', type=public_origin)
     parser.add_argument('--create-user', metavar='EMAIL')

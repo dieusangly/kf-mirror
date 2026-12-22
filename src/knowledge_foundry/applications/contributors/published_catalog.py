@@ -12,14 +12,41 @@ from .foundry import Foundry, catalog_entry
 
 
 FISCAL_PREFIX = "fiscal/"
-CASE_EDITION = "20261210-t3-cases-001"
-CASE_EDITION_SHA256 = "6fe771e756510b99a1767d21b563a4a8b1477bb415c7f67e9e9ba6e16ba161c9"
+CASE_EDITION = "20261218-t3-cases-001"
+CASE_EDITION_SHA256 = "558c63106d50a356e6ee747615c22f319858caf1113779806de09b60f996cc16"
+SOURCE_EDITION = "20261218-t1-sources-001"
+SOURCE_EDITION_SHA256 = "f905657267b9c768fda2e25f563042d95183b36894a5da1b24b2e28b07cd7563"
+# One easy case, an intermediate base and variant, and a difficult case per subject.
+CASE_SELECTION = {
+    "P2-MF-01.1@1": "Assujettissement de la société mère",
+    "P2-MF-12.2@1": "Quote-part à l’entrée de la distributrice dans le groupe",
+    "P2-MF-12.5@1": "Quote-part après deux exercices d’intégration",
+    "P2-MF-09.4@1": "Calculer la fraction éligible des dividendes",
+    "P2-CH-03.1@1": "Provision non comptabilisée",
+    "P2-CH-07.2@1": "Plafond d’amortissement d’un véhicule à 160 g/km",
+    "P2-CH-07.5@1": "Plafond d’amortissement d’un véhicule à 161 g/km",
+    "P2-CH-11.4@1": "Ventiler les frais d’acquisition de participations",
+    "P2-DF-01.1@1": "Report en avant du déficit fiscal",
+    "P2-DF-12.2@1": "Plafond du report arrière en groupe fiscal",
+    "P2-DF-12.5@1": "Report arrière en groupe fiscal sous le plafond",
+    "P2-DF-09.4@1": "Conditions de l’agrément de transfert des déficits",
+    "P2-TV-03.1@1": "Droit à déduction en l’absence de facture",
+    "P2-TV-10.2@1": "Régularisation annuelle au seuil de variation",
+    "P2-TV-10.5@1": "Régularisation annuelle au-delà du seuil",
+    "P2-TV-07.4@2": "Calculer le prorata annuel de taxation",
+    "P2-PF-02.1@1": "Avis de vérification et droit au conseil",
+    "P2-PF-09.2@1": "Régularisation dans le délai de mise en demeure",
+    "P2-PF-09.5@1": "Régularisation après le délai de mise en demeure",
+    "P2-PF-12.4@1": "Délai de reprise et portée de son interruption",
+}
 
 
 def installed_case_edition(runs):
-    folder = runs / "tax-law" / CASE_EDITION
+    pilot = runs / "tax-law-pilot-2"
+    folder = pilot / CASE_EDITION
     if folder.is_dir():
-        return read_case_edition(folder, CASE_EDITION_SHA256)
+        return read_case_edition(folder, CASE_EDITION_SHA256, pilot / SOURCE_EDITION,
+                                 SOURCE_EDITION_SHA256, CASE_SELECTION, prefix=FISCAL_PREFIX)
     return None
 
 
@@ -65,6 +92,7 @@ class PublishedCatalogFoundry(Foundry):
         with closing(sqlite3.connect(self.store.path)) as db:
             reviewer = self.can_read_answers(db, user)
         summary["answer_feedback"] = reviewer
+        summary["consultation_label"] = "Pilot 2"
         for pin, row in self.published.items():
             summary["records"].append(catalog_entry(pin, row, prefix=FISCAL_PREFIX))
         if reviewer:
@@ -107,6 +135,7 @@ def installed_foundry(root, store, public_origin, *, account_access=False):
     if edition is None:
         return None
     # The pinned edition stays separate from the writable workspace and its permissions.
+    # Keep the existing empty workspace seed so accounts and receipts remain usable.
     base = envelope(
         "release", "consultation-fiscale", "Reasoning Foundry", RIGHTS,
         records={}, inputs={}, base=None, reviews=[], judgments=[],
@@ -114,5 +143,5 @@ def installed_foundry(root, store, public_origin, *, account_access=False):
         authorized_by="Espace local de consultation", timestamp="2026-12-10T00:00:00Z",
         mode="production", use="engineering", supersessions=[], split_groups=[],
     )
-    return PublishedCatalogFoundry(store, [], base, runs / "tax-law" / CASE_EDITION / "sources",
+    return PublishedCatalogFoundry(store, [], base, runs / "tax-law-pilot-2" / SOURCE_EDITION,
                                    edition=edition, account_access=account_access)

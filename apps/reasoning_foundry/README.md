@@ -6,7 +6,7 @@ Depuis la racine du dépôt, lancez l’[app Reasoning Foundry](http://127.0.0.1
 .venv/bin/python apps/reasoning_foundry/app.py
 ```
 
-Foundry utilise `artifacts/reasoning-foundry/tax-law/foundry.sqlite3` pour les
+Foundry utilise `artifacts/reasoning-foundry/tax-law-pilot-2/foundry.sqlite3` pour les
 comptes, les habilitations et les avis, et charge le catalogue depuis l’édition
 fiscale épinglée. La connexion est obligatoire. Sur une base neuve, créez
 d’abord un compte local. Les options `--store` et `--port` permettent de
@@ -24,11 +24,13 @@ réponse. Utilisez votre compte existant ou créez-en un avec cette commande.
 
 ## Démonstration
 
-Explorer présente les **23 cas de droit fiscal** et leurs versions relues du
-lot `20261210-t3-cases-001`. Les neuf cas fiscaux scellés restent dans le lot
-d’évaluation hors application. [Catalogue T3](../../artifacts/reasoning-foundry/tax-law/20261210-t3-cases-001/README.md)
+Explorer présente **20 cas de droit fiscal de Pilot 2**, issus du lot d’entraînement
+`20261218-t3-cases-001`. Chaque sujet comprend un cas facile, un cas moyen et sa
+variante, ainsi qu’un cas difficile. Les réponses et explications sont les versions
+relues indépendamment à T3. Les 100 cas de test restent dans l’évaluation scellée.
+[Lot T3](../../artifacts/reasoning-foundry/tax-law-pilot-2/20261218-t3-cases-001/README.md)
 
-1. Dans **Explorer**, utilisez **Affiner par typologie** pour filtrer les sujets, catégories et problèmes. Ouvrez par exemple le [cas fiscal du teneur de compte](http://127.0.0.1:8505/?case=df-01a%401).
+1. Dans **Explorer**, utilisez **Affiner par typologie** pour filtrer les sujets et problèmes. Ouvrez par exemple le [cas d’amortissement d’un véhicule](http://127.0.0.1:8505/?case=P2-CH-07.2%401) et sa variante.
 2. Lisez la question, les faits et les sources. **Réponse** donne les conclusions retenues. Ouvrez **Raisonnement** pour suivre les liens par étape, et **Justification de la réponse** pour lire les justifications, les informations manquantes et les alternatives. **Provenance et relecture** identifie le lot, les versions et le motif de la décision documentaire.
 3. En haut de la fiche, choisissez **Donner un avis sur ce cas**. **Revenir à la fiche** abandonne le brouillon. **Enregistrer le dépôt** crée un reçu lié à la version exacte de la réponse affichée. **Suivre les demandes** affiche son état courant et **Historique** conserve les événements datés. L’onglet **Contribuer** accepte aussi les propositions de sources et de typologies.
 
@@ -44,8 +46,8 @@ Une fiche sans lien de variante n’a pas de badge.
 Le catalogue `foundry-cases-1` utilise `domain` et `case`. Pour un cas, `domains`
 contient les identifiants de domaines, `variant_of` désigne la version du cas de
 base ou vaut `null`, et `group` conserve le groupe de partition. Le bloc `origin`
-fixe le lot, la version et l’empreinte du contenu relu. Le catalogue ne recopie
-pas les réponses. Les contrats et lots rf-2 conservent leurs champs `family`
+fixe le lot, la version et l’empreinte de la fiche consultable. La relecture T3
+conserve les empreintes des données originales. Le catalogue ne recopie pas les réponses. Les contrats et lots rf-2 conservent leurs champs `family`
 et `scenario` pour la compatibilité. Les fiches fiscales acceptent aussi les liens `?scenario=…`.
 
 Pour reproduire le catalogue des cas consultables à partir de l’édition locale :
@@ -54,8 +56,9 @@ Pour reproduire le catalogue des cas consultables à partir de l’édition loca
 .venv/bin/python -B scripts/export_foundry_case_catalog.py > /tmp/foundry-case-catalog.json
 ```
 
-Le manifeste fiscal épingle son `case-catalog.json` au même format. Foundry le vérifie contre les versions de consultation avant de
-lire les variantes. Le catalogue de consultation n’est pas un export d’entraînement.
+Foundry contrôle les empreintes du lot T3 d’entraînement et du registre T1,
+les décisions de relecture, les sources et les extraits avant de projeter les
+fiches sélectionnées. Le catalogue de consultation est généré à partir de ces données.
 
 Le test de démarrage et d’habilitation installe une édition dans un répertoire
 temporaire sans historique.
@@ -76,7 +79,7 @@ from contextlib import closing
 import sqlite3
 import sys
 
-with closing(sqlite3.connect("file:artifacts/reasoning-foundry/tax-law/foundry.sqlite3?mode=ro", uri=True)) as source, \
+with closing(sqlite3.connect("file:artifacts/reasoning-foundry/tax-law-pilot-2/foundry.sqlite3?mode=ro", uri=True)) as source, \
      closing(sqlite3.connect(sys.argv[1])) as target:
     source.backup(target)
 PY
