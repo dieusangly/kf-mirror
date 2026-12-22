@@ -1,5 +1,5 @@
 Tax Law Pilot 2 — private RunPod rental
-Make a separate run-details.txt for each rental. Complete billing locally after termination.
+Keep a separate local run-details.txt for each rental. Complete it using downloaded logs, console details and billing history after termination.
 
 Run ID / stage (T5.2 validation or T5.3 test) =
 Region / datacenter =
@@ -8,7 +8,7 @@ Image repository:tag or digest / driver / Python 3.12 patch =
 Pod-local volume and container disk sizes =
 Start (UTC) / hard shutdown deadline (UTC) =
 GPU / disk / other rates and projected fixed charges (USD) =
-Previous Pilot 2 charges / reserved test funds / remaining from USD 20 =
+Previous Pilot 2 charges (USD) =
 Initial projected cost including both rentals =
 Tool pins checked (tools.sha256) / actual versions (runtime.txt, runtime-*.log, gpu-*.txt) =
 
@@ -42,4 +42,4 @@ Downloaded archive / SHA-256 / local checksum and offline audit result =
 Remote copies removed / termination time (UTC) =
 Billing window / source / checked at (UTC) =
 Actual GPU / storage / other / total (USD) =
-Cumulative Pilot 2 charges / remaining from USD 20 =
+Cumulative Pilot 2 charges (USD) =

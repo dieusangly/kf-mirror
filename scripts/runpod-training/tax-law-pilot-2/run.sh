@@ -30,7 +30,6 @@ mkdir -p results/tools
 if [[ ! -f results/tools.sha256 ]]; then
   cp $tools results/tools/
   cp tools.sha256 results/
-  cp run-details.txt results/
 else
   cmp tools.sha256 results/tools.sha256
 fi

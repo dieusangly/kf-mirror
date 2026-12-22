@@ -197,7 +197,7 @@ def main():
     data = load_splits(Path("."), chat)
     smoke_test(data, chat)
     release()
-    require(input("Check smoke timings and $20 combined budget. Type TRAIN to start BOTH trials: ") == "TRAIN",
+    require(input("Check smoke timings and estimated cost. Type TRAIN to start BOTH trials: ") == "TRAIN",
             "Training cancelled")
     root = RESULTS / "checkpoints"
     root.mkdir()
