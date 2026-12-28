@@ -12,6 +12,7 @@ These folders hold local pipeline runs, reasoning evaluations, application data 
 | `aml-cft-reasoning-assistant-evaluation/` | Bilingual evaluation questions and reference answers, live assistant responses, review findings and scores. |
 | `reasoning-foundry/tax-law/` | Pilot 1 sources, reviewed cases, training export and sealed benchmark. See the [artifact index](reasoning-foundry/tax-law/README.md) and [Pilot 1 handoff](../doc/tax-law-pilot-1-training-plan.md#active-next-session-handoff). |
 | `reasoning-foundry/tax-law-pilot-2/` | Pilot 2 sources, reviewed cases, qualified datasets, training checkpoints, validation selection, sealed test evaluation and the Foundry account and contribution database (`foundry.sqlite3`). See the [Pilot 2 training plan](../doc/tax-law-pilot-2-training-plan.md). |
+| `reasoning-foundry/tax-law-pilot-3/` | Private source imports, reviewed cases, qualified exports, frozen RunPod packages, checkpoints and evaluation records. Keep all `sealed-evaluation/` directories restricted to the evaluator. [Pilot 3 results and replay](../doc/tax-law-pilot-3-training-plan.md#t5--sealed-evaluation) |
 | `db/` | The Corpus LCB-FT SQLite store for accounts and contributions (`corpus-lcb-ft.sqlite3`) and the destination for PostgreSQL backups. |
 | `cache/` | Cached PDF source-verification results. |
 | `embeddings-and-token-counts/` | Shared caches of embedding vectors and model request token counts. |

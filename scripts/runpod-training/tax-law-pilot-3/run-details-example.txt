@@ -1,0 +1,18 @@
+Tax Law Pilot 3 · T4 · private owner record (keep local)
+
+Rental ID / attempt / region / datacenter =
+GPU and VRAM / image tag or digest / driver / Python version =
+Container and pod-local storage (GB) / hourly rates / fixed charges (USD) =
+Start UTC / shutdown alarm UTC =
+Input tar SHA-256 / input inventory verified =
+Smoke loss and update / reload and stop / peak GiB / input tokens per second / seconds per answer =
+Projected cost at TRAIN / at CONTINUE (USD) =
+Interruptions / retries / cap hits / exceptions =
+Return tar SHA-256 from terminal / verified locally UTC =
+All 4 checkpoints, scores, logs, 900 steps and 300 answers verified =
+Remote cleanup / terminated UTC / no remaining storage confirmed =
+Billed runtime / elapsed runtime / billing window and source / checked UTC =
+GPU rental USD =
+Storage USD (including any charges after stopping) =
+Other USD (transfers, fees, credits) =
+Total USD for this attempt / all T4 attempts =
