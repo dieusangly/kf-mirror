@@ -8,8 +8,8 @@
 | T2 · Case briefs | Passed · 18 Dec 2026 | 475 release briefs and 100 reserves. All 45 quota cells have replacements. All 575 briefs have dated source support. The 515 families stay within splits, with 60 train-only variants. Sealed test totals are 100 release and 25 reserve. [Private briefs and replay](../artifacts/reasoning-foundry/tax-law-pilot-2/20261218-t2-briefs-001/README.md) · [Quota and source checks](../artifacts/reasoning-foundry/tax-law-pilot-2/20261218-t2-briefs-001/checks.json) |
 | T3 · Draft and review | Passed · 18 Dec 2026 | 475 exact versions independently accepted (300 train, 75 validation, 100 sealed test). All 45 quota cells met, 415 families confined to one split, 60 single-change train variants, no unresolved reviews or replacements. [Private cases and replay](../artifacts/reasoning-foundry/tax-law-pilot-2/20261218-t3-cases-001/README.md) · [Train and validation checks](../artifacts/reasoning-foundry/tax-law-pilot-2/20261218-t3-cases-001/checks.json) · [Review decisions outside test](../artifacts/reasoning-foundry/tax-law-pilot-2/20261218-t3-cases-001/decisions.json) |
 | T4 · Qualify and export | Passed · 18 Dec 2026 | 475 reviewed versions qualified, frozen and verified after export (300 train, 75 validation, 100 sealed test). All 45 quotas met. No duplicates, cross-split families, open holds or replacements. [Gate](../artifacts/reasoning-foundry/tax-law-pilot-2/20261218-t4-export-001/qualification-gate.json) · [Private manifest](../artifacts/reasoning-foundry/tax-law-pilot-2/20261218-t4-export-001/manifest.json) · [Coverage and token lengths](../artifacts/reasoning-foundry/tax-law-pilot-2/20261218-t4-export-001/coverage.json) · [Checksums and replay](../artifacts/reasoning-foundry/tax-law-pilot-2/20261218-t4-export-001/README.md) |
-| T5.1 · Prepare locally | Passed locally · 18 Dec 2026 | Both T4 file hashes and all 375 row hashes, lengths, prefixes and decoded labels verified. No shared families or duplicate prompts. [Runbook and local replay](../scripts/runpod-training/tax-law-pilot-2/README.md) · [Synthetic tests](../scripts/runpod-training/tax-law-pilot-2/test_pilot.py) · [Archived tool hashes](../artifacts/reasoning-foundry/tax-law-pilot-2/20261221-t5-finetune-001/results/tools.sha256). GPU smoke checks passed in T5.2. |
-| T5.2 · Train and generate validation answers | Execution passed · 21 Dec 2026 | Both trials completed with matching initial adapter and epoch-order hashes. Six adapters, eight validation metric sets, 525 unique answers (4 cap hits) and all checksums verified locally. [Remaining work](#remaining-work) · [Run record](../artifacts/reasoning-foundry/tax-law-pilot-2/20261221-t5-finetune-001/run-details.txt) · [Results and checksums](../artifacts/reasoning-foundry/tax-law-pilot-2/20261221-t5-finetune-001/results/SHA256SUMS) |
+| T5.1 · Prepare locally | Passed locally · 18 Dec 2026 | Both T4 file hashes and all 375 row hashes, lengths, prefixes and decoded labels verified. No shared families or duplicate prompts. [Runbook and local replay](../scripts/gpu-training/tax-law-pilot-2/README.md) · [Synthetic tests](../scripts/gpu-training/tax-law-pilot-2/test_pilot.py) · [Archived tool hashes](../artifacts/reasoning-foundry/tax-law-pilot-2/20261221-t5-finetune-001/results/tools.sha256). GPU smoke checks passed in T5.2. |
+| T5.2 · Train and generate validation answers | Execution passed · 21 Dec 2026 | Both trials completed with matching initial adapter and epoch-order hashes. Six adapters, eight validation metric sets, 525 unique answers (4 cap hits) and all checksums verified locally. [Rental cleanup](#rental-cleanup) · [Run record](../artifacts/reasoning-foundry/tax-law-pilot-2/20261221-t5-finetune-001/run-details.txt) · [Results and checksums](../artifacts/reasoning-foundry/tax-law-pilot-2/20261221-t5-finetune-001/results/SHA256SUMS) |
 | T5.3 · Validation selection | Frozen · 21 Dec 2026 | 525 blind grades verified. `1e-4/epoch-2` led all six checkpoints with 1.80/4 versus 1.08 for base (+0.72 paired). No tie-break needed. Of 75 answers, 23 passed fully, 38 had critical errors and none hit the cap. [Comparison by sujet](../artifacts/reasoning-foundry/tax-law-pilot-2/20261221-t5-selection-001/report.md) · [Frozen pins](../artifacts/reasoning-foundry/tax-law-pilot-2/20261221-t5-selection-001/selection.json) · [Private evidence and replay](../artifacts/reasoning-foundry/tax-law-pilot-2/20261221-t5-selection-001/README.md) |
 | T5.3 · Sealed test preparation | Passed · 21 Dec 2026 | All 100 prompts matched their sources and used unique random IDs. All 15 quota cells, checksums and leakage checks passed. Every prompt fit the 16,384-token context with 4,096 tokens reserved for output. |
 | T5.3 · Private test inference | Verified · 21 Dec 2026 | Verified all 200 unique answers against the model, prompt and settings hashes. Archive and extracted file checksums passed. The owner confirmed test pod termination. |
@@ -34,9 +34,9 @@ The largest gain was in procédures fiscales (+1.10). The adapter lost 0.25 poin
 
 Three AI reviewers divided the cases, with one reviewer grading both answers per case using the [validation rubric](#t53--codex-selects-the-checkpoint-and-grades-the-comparison). Answer order was randomized within each pair. Style and length remained visible. Model identities stayed hidden until grades were frozen. The independent check verified arithmetic only. Reviewer agreement was not measured.
 
-## Remaining work
+## Rental cleanup
 
-Reconcile both rentals against billing history, confirm T5.2 termination and check for residual storage. Keep the test run record and case-level evidence under seal.
+The owner confirmed that both pods were terminated, all remote files were deleted and no storage remained. Keep the test run record and case-level evidence under seal.
 
 ## Objective
 
@@ -124,7 +124,7 @@ PYTHONPATH=src .venv/bin/python -B scripts/export_tax_law_dataset.py export \
 
 ### T5.1 · Codex prepares the local package
 
-Adapt the [trainer](../scripts/runpod-training/tax-law-pilot-2/train.py), [runbook](../scripts/runpod-training/tax-law-pilot-2/README.md) and [run record](../scripts/runpod-training/tax-law-pilot-2/run-details-example.txt) for the [T4 release](../artifacts/reasoning-foundry/tax-law-pilot-2/20261218-t4-export-001/manifest.json). Verify both file hashes and all 375 rows locally. Use `Qwen/Qwen3.5-9B` revision `c202236235762e1c871ad0ccb60c8ee5ba337b9a` throughout. Pin the tokenizer, template, trainer, runtime and hardware settings.
+Use the [trainer](../scripts/gpu-training/tax-law-pilot-2/train.py) and [runbook](../scripts/gpu-training/tax-law-pilot-2/README.md) with a fresh [run record](../scripts/gpu-training/run-details-example.txt) per rental for the [T4 release](../artifacts/reasoning-foundry/tax-law-pilot-2/20261218-t4-export-001/manifest.json). Verify both file hashes and all 375 rows locally. Use `Qwen/Qwen3.5-9B` revision `c202236235762e1c871ad0ccb60c8ee5ba337b9a` throughout. Pin the tokenizer, template, trainer, runtime and hardware settings.
 
 | Limit | Setting | Check |
 | --- | ---: | --- |
@@ -156,7 +156,9 @@ Use the same rubric for validation and test. Award one point each for the suppor
 
 The [T4 measurements](../artifacts/reasoning-foundry/tax-law-pilot-2/20261218-t4-export-001/coverage.json) give **382,683 train tokens per epoch**, **1,148,049 per trial** and **2,296,098 across both trials** before padding. The A40 averaged **667 input tokens/s** across six timed epochs. Both pods used a 50 GB container disk and a 60 GB volume disk.
 
-| Stage | Logged time (min) | Rental cost (US$, provisional) |
+RunPod Billing Explorer confirmed **US$2.908** for both Pilot 2 rentals on 21 December 2026. The balance decreases by stage come from the owner’s corrected readings (US$104.75, 103.95, 102.94 and 101.85), which supersede the earlier sealed readings. The daily bill does not allocate the US$0.008 difference between rentals.
+
+| Stage | Logged time (min) | Balance decrease (US$) |
 | --- | ---: | ---: |
 | [Training](../artifacts/reasoning-foundry/tax-law-pilot-2/20261221-t5-finetune-001/results/training.json) · three epochs at each learning rate | 57.33 | 0.80 |
 | [Validation generation](../artifacts/reasoning-foundry/tax-law-pilot-2/20261221-t5-finetune-001/results/validation.log) · 75 base and 450 checkpoint answers | 83.74 | 1.01 |
@@ -173,8 +175,6 @@ Test inference used 100 answers per model in batches of up to three. From the se
 | Average output tokens/answer | 1,873.24 | 147.49 |
 | Output tokens/sec | 45.95 | 35.66 |
 | Seconds/answer | 40.77 | 4.14 |
-
-Rental costs use the owner's corrected 21 December logbook readings (US$104.75, 103.95, 102.94 and 101.85), superseding the earlier sealed cost record. The balance decrease totals **US$2.90** for both rentals, including storage and other charges, pending [billing checks](#remaining-work).
 
 The original GPU-only cost estimate was US$3.61–7.22 at the [RunPod A40 rate](https://www.runpod.io/gpu-models/a40) of US$0.59/hour checked on 18 December 2026.
 

@@ -92,11 +92,11 @@ Only independently accepted versions that passed batch qualification counted tow
 
 ## T4 · Fine-tuning and validation
 
-**Local preparation.** The [frozen package](../artifacts/reasoning-foundry/tax-law-pilot-3/20261228-t4-training-001/SHA256SUMS) passed the private T3 replay, Trial A verification and all 975 row checks, covering exact B inclusion, masking and complete answers and end tokens. The longest row used 2,888 of 4,096 tokens. [Pilot 3 operator guide and replay](../scripts/runpod-training/tax-law-pilot-3/README.md)
+**Local preparation.** The [frozen package](../artifacts/reasoning-foundry/tax-law-pilot-3/20261228-t4-training-001/SHA256SUMS) passed the private T3 replay, Trial A verification and all 975 row checks, covering exact B inclusion, masking and complete answers and end tokens. The longest row used 2,888 of 4,096 tokens. [Pilot 3 operator guide and replay](../scripts/gpu-training/tax-law-pilot-3/README.md#t4-training-and-validation)
 
-**Training and generation.** B and C used fresh BF16 LoRA adapters on `Qwen/Qwen3.5-9B` revision `c202236235762e1c871ad0ccb60c8ee5ba337b9a`, learning rate `1e-4` and two epochs. The [shared settings and token counts](../scripts/runpod-training/tax-law-pilot-3/README.md#expected-work) yielded 300 updates for B and 600 for C. Base, A and both epoch-2 adapters answered the same 75 validation prompts with identical decoding settings.
+**Training and generation.** B and C used fresh BF16 LoRA adapters on `Qwen/Qwen3.5-9B` revision `c202236235762e1c871ad0ccb60c8ee5ba337b9a`, learning rate `1e-4` and two epochs. The [shared settings and token counts](../scripts/gpu-training/tax-law-pilot-3/README.md#expected-work) yielded 300 updates for B and 600 for C. Base, A and both epoch-2 adapters answered the same 75 validation prompts with identical decoding settings.
 
-**Verified run · 28 December 2026.** On one A40, the timed training epochs took 58 min 32 s and the generation batches took 68 min 6 s. The owner noted about 2 h 31 min from training start through validation completion. The base model hit the generation cap once. All adapter answers terminated normally. The owner confirmed pod termination and accepted the $1.76 observed balance decrease as the cost estimate without itemization. Remote cleanup, remaining storage and billed runtime are unconfirmed. [Run record](../artifacts/reasoning-foundry/tax-law-pilot-3/20261228-t4-validation-001/run-details.txt)
+**Verified run · 28 December 2026.** On one A40, the timed training epochs took 58 min 32 s and the generation batches took 68 min 6 s. The owner noted about 2 h 31 min from training start through validation completion. The base model hit the generation cap once. All adapter answers terminated normally. The owner recorded a $1.76 balance decrease ($101.85 to $100.09) and declined further itemization. Billed runtime remains unconfirmed. [Run record](../artifacts/reasoning-foundry/tax-law-pilot-3/20261228-t4-validation-001/run-details.txt)
 
 | Model used for validation generation | Validation loss | Next-token accuracy |
 | --- | ---: | ---: |
@@ -134,9 +134,11 @@ B had the highest mean and most full passes. A had the fewest answers with criti
 
 ## T5 · Sealed evaluation
 
-**Sealed preparation · 28 December 2026.** T4 replay and all comparison pins passed before sealed access. All 100 shuffled prompts matched the qualified user messages and token hashes. The longest used 1,618 tokens. [Preparation checks](../artifacts/reasoning-foundry/tax-law-pilot-3/20261228-t5-inference-001/checks.json) · [Inference runbook](../scripts/runpod-training/tax-law-pilot-3/INFERENCE.md)
+**Sealed preparation · 28 December 2026.** T4 replay and all comparison pins passed before sealed access. All 100 shuffled prompts matched the qualified user messages and token hashes. The longest used 1,618 tokens. [Preparation checks](../artifacts/reasoning-foundry/tax-law-pilot-3/20261228-t5-inference-001/checks.json) · [Inference runbook](../scripts/gpu-training/tax-law-pilot-3/README.md#t5-sealed-inference)
 
-**Verified owner run · 28 December 2026.** One A40 ran the base, A and epoch-2 B and C on identical inputs. The 136 timed generation batches took 56 min 23 s. All 400 answers terminated normally. The owner confirmed pod termination and reported a **$0.82** balance decrease ($100.09 to $99.27). Combined with T4’s $1.76, the observed Pilot 3 rental cost was **$2.58**. Itemized charges, billed time, remote cleanup and remaining storage are unconfirmed.
+**Verified owner run · 28 December 2026.** One A40 ran the base, A and epoch-2 B and C on identical inputs. The 136 timed generation batches took 56 min 23 s. All 400 answers terminated normally. The owner reported a $0.82 balance decrease ($100.09 to $99.27). Itemized charges and billed time remain unconfirmed.
+
+The owner confirmed that both T4 and T5 pods were terminated, all remote files were deleted and no storage remained. RunPod Billing Explorer confirmed **$2.612** for both Pilot 3 rentals on 28 December 2026. The observed balance decreases totaled $2.58 ($1.76 for T4 and $0.82 for T5). The daily bill does not allocate the $0.032 difference between rentals.
 
 **Sealed replay.** The downloaded archive matched the terminal digest, checksum sidecar and every extracted file before removal. Retain the sidecar, run record and verified results under seal. From the repository root, verify both inventories and run the frozen local verifier without loading a model.
 

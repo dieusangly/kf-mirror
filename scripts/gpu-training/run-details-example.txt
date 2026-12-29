@@ -1,0 +1,31 @@
+GPU run details
+Enter values after "=" and remove the examples. Use "None" if not applicable and "Unknown" if unavailable.
+For tar files, paste the 64-character SHA-256 followed by a period for replay.
+
+Run ID (e.g. 20261228-t5-return-001) =
+Stage (e.g. Tax Law Pilot 3, T5 sealed inference) =
+Provider, region (e.g. RunPod, Europe — region optional) =
+GPU and VRAM (e.g. NVIDIA A40 48 GB) =
+Runtime (e.g. driver 595.112.13, Python 3.12.3, PyTorch 2.14.1+cu130) =
+
+Execution
+Input tar SHA-256 (if uploaded as a tar archive) =
+Input verification (e.g. input inventory matched the frozen package) =
+Smoke test (e.g. loss 2.0154, update and reload passed, peak 21.02 GiB) =
+Results summary (e.g. 400 answers, 100 per model, 0 cap hits) =
+Execution time (e.g. 56 min 23 s of generation, excluding pauses) =
+Throughput (e.g. 536.83 input tokens/s or 19.09 s/answer) =
+Interruptions or retries (e.g. one failed upload, successful retry) =
+
+Verification
+Return tar SHA-256 (checksum of the .tar.gz archive before download) =
+Local verification (e.g. sidecar, checksums and all 400 answers verified) =
+Results inventory SHA-256 (checksum of the extracted results/SHA256SUMS file, if present) =
+Remote cleanup (e.g. files deleted, no billable storage left) =
+Compute session terminated (yes, no or unknown) =
+
+Cost
+Total USD (this rental only, e.g. 0.82) =
+Source (e.g. owner balance readings of $100.09 and $99.27, or Billing Explorer) =
+
+Evidence notes (optional, e.g. files kept or removed, log paths or timestamps) =

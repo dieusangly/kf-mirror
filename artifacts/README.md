@@ -2,6 +2,10 @@
 
 These folders hold local pipeline runs, reasoning evaluations, application data and caches. For commands and run procedures, see the [project guides](../doc/README.md).
 
+For each GPU rental or hosted session, copy the [run details template](../scripts/gpu-training/run-details-example.txt) to `run-details.txt` in the private download directory, alongside the results. Keep sealed records with their sealed returns. Use a fresh directory for each new rental or session, including retries.
+
+The owner confirmed that all five December 2026 rentals for Tax Law Pilots 1–3 ran in Europe. Missing region information never blocks a run.
+
 | Folder | Contents |
 | --- | --- |
 | `ingested/` | Original source documents stored by content hash, immutable ingestion snapshots and the ingestion report. |
