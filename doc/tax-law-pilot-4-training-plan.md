@@ -2,31 +2,40 @@
 
 ## Status
 
-**29 December 2026.** The owner confirmed [rights and GPU spending](#rights-confirmation). Execution has not started.
+**29 December 2026.** T1 passed under the [standing authorization](#rights-confirmation). The [Pilot 4 replay](../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t1-migration-001/README.md) verified 475 cases in 415 families, all 45 quota cells, 300 training prompts in Trial B order and 525 historical answers. No family crosses splits.
+
+| T1 inventory | SHA-256 of `SHA256SUMS` | Verification |
+| --- | --- | --- |
+| Local | `84b08cb2787a40e3203f5382b231bfa7c4c1379ae4597a590dbfdd2c86d8a3f5` | [300 training cases, 75 validation cases and 225 answers](../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t1-migration-001/verification.json) |
+| Sealed | `89fe396f940731f9b99023d39859af329dbf46008b594769f6ca50c2cdc2f510` | [Evaluator summary for 100 test cases and 300 answers](../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t1-migration-001/evaluator-summary.json) |
+
+**T2 passed on 29 December 2026.** Three independent AI reviewers accepted [300 exact versions](../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t2-explanations-001/accepted.jsonl) across 240 training families, including all 60 variants. All 37 initial rejections passed rereview. Inputs and conclusions are unchanged, with no open holds. The [T2 inventory](../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t2-explanations-001/SHA256SUMS) has SHA-256 `51fe24f06d06c6278aedc1118b7cddae81dc4b4d06ae85c549930f4fd96adcd8`.
+
+**T3 passed on 29 December 2026.** Replay reproduced all 300 accepted records and [Trial D rows](../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t3-export-001/train-d.jsonl) byte for byte, preserving prompt order, answers and all 60 decisive changes. All 940 steps passed citation and dependency checks. The 375 unique local prompts passed masking and full answer plus end-token supervision with thinking off. Maximum lengths were 2,840 training and 2,763 validation tokens, with no truncation or holds. Test isolation relies on the T1 evaluator summary. The [T3 inventory](../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t3-export-001/SHA256SUMS) has SHA-256 `4718d9bcaa4b9670dbe06035fbd8c9735b198565301eccdb99a543f24af74d4c`.
+
+**T4 local preparation passed on 29 December 2026.** All three local inventory hashes matched. T3 replay passed without holds. [Local checks](../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t4-preparation-001/checks.json) reproduced the 13-file D-only archive byte for byte and verified row order, token limits and masks for all 375 rows. Eight CPU tests passed, including a synthetic return. GPU work and the T4 gate remain pending.
+
+The [T4 inventory](../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t4-preparation-001/SHA256SUMS) has SHA-256 `67e0c70f9f4c316a8d85dab25f4acda0249c6212cacfe5c5b5018b54558dfa0f`.
 
 | Stage | Execution | Status | Evidence or next action |
 | --- | --- | --- | --- |
-| T1 · Standalone migration | Local preparation and sealed migration | Ready | Import and verify the local and sealed inventories. |
-| T2 · Explanation reconstruction | Local drafting and independent review | Pending | Rewrite and review 300 explanations. |
-| T3 · Qualification and export | Local qualification | Pending | Qualify and reproduce the Trial D export. |
-| T4 · Fine-tuning and validation | Local preparation → owner (RunPod) → offline evaluation | Pending | Train D, generate 75 answers and regrade all four models. |
+| T1 · Standalone migration | Local preparation and sealed migration | Passed | [Gate report](../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t1-migration-001/gate.json) · [Local imports](../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t1-migration-001/import-manifest.json) |
+| T2 · Explanation reconstruction | Local drafting and independent review | Passed | [Gate](../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t2-explanations-001/gate.json) · [Blind review record](../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t2-explanations-001/review-record.json) · [Summary and replay](../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t2-explanations-001/README.md) |
+| T3 · Qualification and export | Local qualification | Passed | [Gate](../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t3-export-001/gate.json) · [Manifest](../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t3-export-001/manifest.json) · [Read-only replay](../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t3-export-001/README.md) |
+| T4 · Fine-tuning and validation | Local preparation → owner (RunPod) → offline evaluation | Ready for owner | [Owner runbook](../scripts/gpu-training/tax-law-pilot-4/README.md) · [Local replay](../scripts/gpu-training/tax-law-pilot-4/prepare.py) · [Frozen handoff](../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t4-preparation-001/README.md) |
 | T5 · Sealed evaluation | Sealed preparation → owner (RunPod) → sealed evaluation | Pending | Generate 100 answers, regrade all four models and report results. |
 
 ## Next action
 
-**[T1 · Standalone migration](#t1--standalone-migration)** — Start a fresh Codex session with **GPT-6.3 Astra, High reasoning** (Medium if High is unavailable). T1 runs locally without a GPU rental.
+**Owner · T4 training and validation on RunPod** — Use the [standing authorization](#rights-confirmation). Stop on any mismatch or hold.
 
-**Copyable prompt**
+- [x] Local preflight passed. The [private return folder](../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t4-validation-001/) contains [run-details.txt](../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t4-validation-001/run-details.txt).
+- [ ] Start at [step 2 of the runbook](../scripts/gpu-training/tax-law-pilot-4/README.md#2--prepare-the-pod) to rent one private A40 48 GB. Upload only [pilot4-t4.tar](../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t4-preparation-001/pilot4-t4.tar) and verify its SHA-256 and extracted checksums before execution.
+- [ ] Check the disposable smoke update, finite losses, memory fit, reload and termination. Type **TRAIN** to start D afresh. Keep both checkpoints and verify 300 updates.
+- [ ] Validate epoch 2 only. Type **CONTINUE** after the first batch. Return 75 ordered D answers, checkpoints, logs, metrics and checksums.
+- [ ] Verify the archive against the pod digest and sidecar, then verify the extracted files locally. Remove remote data and storage, terminate the pod and record actual cost and cleanup, including on failure.
 
-```text
-Read doc/tax-law-pilot-4-training-plan.md. Execute T1 only under the repository LOOP workflow.
-Apply the standing rights confirmation. Copy the training, validation and runtime inputs into a fresh dated T1 directory under artifacts/reasoning-foundry/tax-law-pilot-4/. Leave earlier pilots unchanged.
-Delegate sealed test migration and verification to an independent evaluator agent. Request only the sealed inventory hash and verification summary.
-Check the T1 gate using only Pilot 4 copies. Save the import manifests, checksums and verification evidence. Update Status with both inventory hashes and links to the summaries.
-If T1 passes, replace Next action with a T2-only LOOP prompt and suggested settings. Otherwise record how to resume T1. Stop before rewriting any explanations.
-```
-
-At each handoff, update **Status** with evidence. Put the next copyable Codex LOOP prompt and suggested model and reasoning effort here, or provide the owner’s RunPod checklist and runbook. Advance only after the stage gate passes.
+Hand the verified return and rental record to offline T4 evaluation. Update Status and Next action at handoff. Keep T5 pending until the T4 gate passes.
 
 ## Objective
 
@@ -75,7 +84,9 @@ Use fresh private directories under `artifacts/reasoning-foundry/tax-law-pilot-4
 
 Copy the associated source editions, attribution, rights, review evidence and split manifests into the appropriate workspace. Include the tools needed to reproduce qualification, export and blind grading. Exclude C outputs and prior grades from review packets. Record the original path, Pilot 4 relative path and SHA-256 for each copy. Verify one answer per comparator per case against prompt, model and settings hashes.
 
-**T1 gate.** Both inventories verify independently using only Pilot 4 paths. All 475 cases match the frozen splits and quotas, and all 525 historical answers match their prompts and model settings. From T2 onward, use this plan and the Pilot 4 copies. Historical paths serve only as provenance.
+**T1 gate.** Both inventories verify independently using only Pilot 4 paths. All 475 cases match the frozen splits and quotas, and all 525 historical answers match their prompts and model settings. From T2 onward, follow this plan and use only Pilot 4 copies as research inputs. Historical paths serve only as provenance.
+
+**File locations.** Keep the [Pilot 4 runbook, scripts, dependency lock and tests](../scripts/gpu-training/tax-law-pilot-4/) in Git. Keep datasets, model assets, review evidence, packages, returns and rental records in the private Pilot 4 artifact tree. Leave frozen stages unchanged.
 
 ## T2 · Explanation reconstruction
 
@@ -110,7 +121,7 @@ Verify that citations and dependencies resolve, prompts are unique and families 
 
 ## T4 · Fine-tuning and validation
 
-**Local preparation.** Adapt the local tools for D only. Update filenames, counts and hashes. Package `train-d.jsonl`, `validation.jsonl`, runtime files, scripts and checksums. Keep historical answers, A and B adapters and review records local. Verify the package and runbook, hand them to the owner and stop before rental.
+**Local preparation.** Adapt copies of the T1 tools for D only in `scripts/gpu-training/tax-law-pilot-4/`. Update filenames, counts and hashes. Package `train-d.jsonl`, `validation.jsonl`, runtime files, scripts and checksums. Keep historical answers, A and B adapters and review records local. Verify the package and runbook, hand them to the owner and stop before rental.
 
 | Setting | Fixed value |
 | --- | --- |
