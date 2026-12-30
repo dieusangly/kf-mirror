@@ -2,6 +2,8 @@
 
 ## Status
 
+**Pilot 4 closed on 30 December 2026. All five gates passed.** D outscored B on the [100 reused test cases](#t5-test-results). The [75-case validation comparison](#validation-results) was inconclusive. The gates verify completeness and reproducibility. They do not establish deployment readiness.
+
 **29 December 2026.** T1 passed under the [standing authorization](#rights-confirmation). The [Pilot 4 replay](../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t1-migration-001/README.md) verified 475 cases in 415 families, all 45 quota cells, 300 training prompts in Trial B order and 525 historical answers. No family crosses splits.
 
 | T1 inventory | SHA-256 of `SHA256SUMS` | Verification |
@@ -13,29 +15,78 @@
 
 **T3 passed on 29 December 2026.** Replay reproduced all 300 accepted records and [Trial D rows](../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t3-export-001/train-d.jsonl) byte for byte, preserving prompt order, answers and all 60 decisive changes. All 940 steps passed citation and dependency checks. The 375 unique local prompts passed masking and full answer plus end-token supervision with thinking off. Maximum lengths were 2,840 training and 2,763 validation tokens, with no truncation or holds. Test isolation relies on the T1 evaluator summary. The [T3 inventory](../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t3-export-001/SHA256SUMS) has SHA-256 `4718d9bcaa4b9670dbe06035fbd8c9735b198565301eccdb99a543f24af74d4c`.
 
-**T4 local preparation passed on 29 December 2026.** All three local inventory hashes matched. T3 replay passed without holds. [Local checks](../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t4-preparation-001/checks.json) reproduced the 13-file D-only archive byte for byte and verified row order, token limits and masks for all 375 rows. Eight CPU tests passed, including a synthetic return. GPU work and the T4 gate remain pending.
+**T4 local preparation passed on 29 December 2026.** All three local inventory hashes matched. T3 replay passed without holds. [Local checks](../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t4-preparation-001/checks.json) reproduced the 13-file D-only archive byte for byte and verified row order, token limits and masks for all 375 rows. Eight CPU tests passed, including a synthetic return.
 
 The [T4 inventory](../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t4-preparation-001/SHA256SUMS) has SHA-256 `67e0c70f9f4c316a8d85dab25f4acda0249c6212cacfe5c5b5018b54558dfa0f`.
 
-| Stage | Execution | Status | Evidence or next action |
+**T4 training.** Trial D completed 300 updates on one A40. Both checkpoints passed verification. All 75 epoch-2 validation answers ended at the chat terminator. The [results inventory](../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t4-validation-001/results/SHA256SUMS) has SHA-256 `546c8c1484088d865e951e092eadeae0c7a9bedcf799f910e2ebb399da393568`.
+
+**T4 evaluation.** [Offline verification](../artifacts/reasoning-foundry/tax-law-pilot-4/20261230-t4-evaluation-001/checks.json) matched one answer per model on all 75 prompt hashes. Three independent AI reviewers graded 25 cases each. All [300 fresh grades](../artifacts/reasoning-foundry/tax-law-pilot-4/20261230-t4-evaluation-001/blind-freeze.json) were frozen before identities were revealed. The [evaluation inventory](../artifacts/reasoning-foundry/tax-law-pilot-4/20261230-t4-evaluation-001/SHA256SUMS) has SHA-256 `d8c060ceda72e978bfed8b6faf2cce98f9500b8e3100ac1e38b9cfe02052f944`.
+
+**T5 sealed preparation.** The evaluator verified the T4 gate, D epoch-2 adapter, settings and sealed T1 inventory. All 100 unique prompts matched their opaque IDs, token hashes and original order. The 13-file D-only package rebuilt byte for byte and passed extraction checks. The [preparation inventory](../artifacts/reasoning-foundry/tax-law-pilot-4/20261230-t5-preparation-001/SHA256SUMS) has SHA-256 `33ef30ae38712af005b38ef79a554f548573680923b95874411e2a8e67684a12`.
+
+**T5 inference.** All 100 ordered D epoch-2 answers passed sealed verification with zero cap hits. See the [rental records](#rental-records) for return hashes and cleanup checks.
+
+| Stage | Execution | Status | Evidence |
 | --- | --- | --- | --- |
 | T1 · Standalone migration | Local preparation and sealed migration | Passed | [Gate report](../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t1-migration-001/gate.json) · [Local imports](../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t1-migration-001/import-manifest.json) |
 | T2 · Explanation reconstruction | Local drafting and independent review | Passed | [Gate](../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t2-explanations-001/gate.json) · [Blind review record](../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t2-explanations-001/review-record.json) · [Summary and replay](../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t2-explanations-001/README.md) |
 | T3 · Qualification and export | Local qualification | Passed | [Gate](../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t3-export-001/gate.json) · [Manifest](../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t3-export-001/manifest.json) · [Read-only replay](../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t3-export-001/README.md) |
-| T4 · Fine-tuning and validation | Local preparation → owner (RunPod) → offline evaluation | Ready for owner | [Owner runbook](../scripts/gpu-training/tax-law-pilot-4/README.md) · [Local replay](../scripts/gpu-training/tax-law-pilot-4/prepare.py) · [Frozen handoff](../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t4-preparation-001/README.md) |
-| T5 · Sealed evaluation | Sealed preparation → owner (RunPod) → sealed evaluation | Pending | Generate 100 answers, regrade all four models and report results. |
+| T4 · Fine-tuning and validation | Local preparation → owner (RunPod) → offline evaluation | Passed | [Gate](../artifacts/reasoning-foundry/tax-law-pilot-4/20261230-t4-evaluation-001/gate.json) · [Epoch-2 adapter and settings](../artifacts/reasoning-foundry/tax-law-pilot-4/20261230-t4-evaluation-001/pins.json) · [Paired results](../artifacts/reasoning-foundry/tax-law-pilot-4/20261230-t4-evaluation-001/aggregate.json) · [Run records](#rental-records) · [Training metrics](../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t4-validation-001/results/training.json) · [Generation settings](../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t4-validation-001/results/generation.json) |
+| T5 · Sealed evaluation | Sealed preparation → owner (RunPod) → sealed evaluation | Passed | [Test results](#t5-test-results) · [T5 runbook](../scripts/gpu-training/tax-law-pilot-4/README.md#t5-sealed-inference) · [Preparation checks](../artifacts/reasoning-foundry/tax-law-pilot-4/20261230-t5-preparation-001/checks.json) |
 
-## Next action
+## Validation results
 
-**Owner · T4 training and validation on RunPod** — Use the [standing authorization](#rights-confirmation). Stop on any mismatch or hold.
+**D vs B was inconclusive.** D averaged 1.587/4 against B’s 1.547/4. The paired difference was +0.040 (95% interval −0.307 to +0.387). D had 18 full passes and 51 critical answers, compared with 16 and 53 for B. **D had two more critical answers than A** (51 vs 49). See the [validation report](../artifacts/reasoning-foundry/tax-law-pilot-4/20261230-t4-evaluation-001/README.md) for all comparisons, criterion counts and limitations.
 
-- [x] Local preflight passed. The [private return folder](../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t4-validation-001/) contains [run-details.txt](../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t4-validation-001/run-details.txt).
-- [ ] Start at [step 2 of the runbook](../scripts/gpu-training/tax-law-pilot-4/README.md#2--prepare-the-pod) to rent one private A40 48 GB. Upload only [pilot4-t4.tar](../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t4-preparation-001/pilot4-t4.tar) and verify its SHA-256 and extracted checksums before execution.
-- [ ] Check the disposable smoke update, finite losses, memory fit, reload and termination. Type **TRAIN** to start D afresh. Keep both checkpoints and verify 300 updates.
-- [ ] Validate epoch 2 only. Type **CONTINUE** after the first batch. Return 75 ordered D answers, checkpoints, logs, metrics and checksums.
-- [ ] Verify the archive against the pod digest and sidecar, then verify the extracted files locally. Remove remote data and storage, terminate the pod and record actual cost and cleanup, including on failure.
+## T5 test results
 
-Hand the verified return and rental record to offline T4 evaluation. Update Status and Next action at handoff. Keep T5 pending until the T4 gate passes.
+On the 100 reused test cases, D averaged **2.79/4** against B’s **2.23/4**. The primary paired difference was **+0.56 points** (95% interval **+0.22 to +0.90**). D scored higher on 40 cases, tied on 43 and scored lower on 17. It earned 19 more full passes and had 27 fewer critical answers than B.
+
+| Model | Mean / 4 | Full passes | Critical answers | Supported conclusion | Decisive facts | Faithful citation | Evidence or limits |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Base | 2.33 | 36 | 61 | 73 | 64 | 53 | 43 |
+| A | 2.31 | 37 | 50 | 47 | 60 | 56 | 68 |
+| B | 2.23 | 37 | 58 | 50 | 55 | 56 | 62 |
+| D | 2.79 | 56 | 31 | 65 | 69 | 69 | 76 |
+
+Counts are out of 100 answers per model. The [shared evaluation](#shared-evaluation) used 20,000 paired bootstrap resamples within the five sujets (seed 20261228). The intervals cover differences in mean score. Critical counts are descriptive.
+
+| Paired test contrast | Mean difference / 4 | 95% interval | Change in full passes | Change in critical answers |
+| --- | ---: | ---: | ---: | ---: |
+| **D − B (primary)** | **+0.56** | **+0.22 to +0.90** | **+19** | **−27** |
+| D − Base | +0.46 | +0.14 to +0.78 | +20 | −30 |
+| D − A | +0.48 | +0.15 to +0.81 | +19 | −19 |
+
+**Recommendation.** Advance D to independent expert review on fresh cases. D improved on B across all four criteria and had fewer critical answers than every comparator. Still, **31 of D’s 100 answers were critical**, and Base earned more supported conclusions (73 vs 65). These results do not support unsupervised deployment.
+
+**Verification and review.** The sealed T1 inventory and extracted return verified against their recorded digests. The archive digest in the rental record matched the retained sidecar. The evaluator checked D’s epoch-2 adapter and settings against the T4 pins and matched one answer per model to each frozen ID and prompt hash. No answer hit the cap. Three independent AI reviewers in separate contexts graded 34, 33 and 33 complete cases with independently shuffled answers, hidden identities and no prior grades. The evaluator verified and froze all 400 fresh grades and rationales before opening the key. A second calculation reproduced the counts and paired intervals.
+
+**Sealed replay.** The [evaluator instructions](../artifacts/reasoning-foundry/tax-law-pilot-4/20261230-t5-evaluation-001/sealed-evaluation/README.md) reproduce the [aggregate results](../artifacts/reasoning-foundry/tax-law-pilot-4/20261230-t5-evaluation-001/sealed-evaluation/aggregate.json) from the frozen grades. The [T5 evaluation inventory](../artifacts/reasoning-foundry/tax-law-pilot-4/20261230-t5-evaluation-001/sealed-evaluation/SHA256SUMS) has SHA-256 `74e0e72f05003f1955ededa93fb29bea6510628d824498b6cbb920f9168d2c04`.
+
+**Limitations.** One reviewer graded each case, so reviewer agreement is unknown. Answer style could reveal identity. The intervals reflect case resampling only. A single training run and a reused test set leave run-to-run variation and generalization to fresh cases unresolved. D changed explanation detail and ordering together, so the comparison cannot isolate either effect.
+
+### Structural compliance
+
+**D usually opened with numbered reasoning. Fewer than half of its answers matched the full training format.** This supplementary check took place after blind grading and did not affect scores or gate decisions.
+
+| Observed structure | Validation (75) | Test (100) |
+| --- | ---: | ---: |
+| D opens with numbered `Justification` steps | 75 (100%) | 98 (98%) |
+| D opens with reasoning, then gives `Textes cités` and a final section | 75 (100%) | 97 (97%) |
+| D ends with a section headed `Conclusion` | 36 (48%) | 47 (47%) |
+| D ends with a section headed `Conclusion` or `Réponse` | 40 (53%) | 65 (65%) |
+| D matches the full [T3 format](#t3--qualification-and-export) | 36 (48%) | 42 (42%) |
+| B opens with `Conclusion` before numbered reasoning | 75 (100%) | 99 (99%) |
+
+The full format required ordered steps with citation markers, any optional sections in the prescribed order, `Textes cités` and a final bulleted `Conclusion`. Other endings included amounts, limits and results under different headings. A different heading alone does not establish that the answer omitted a legal conclusion.
+
+| Opening reasoning steps in D | None | 2 | 3 | 4 | 5 | 6 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Validation | 0 | 3 | 55 | 12 | 4 | 1 |
+| Test | 2 | 5 | 80 | 9 | 4 | 0 |
+
+Each numbered `Justification` section included at least one source passage marker. Some individual steps referred only to facts or earlier steps. The [blind legal review](#shared-evaluation) assessed whether the cited sources supported the claims.
 
 ## Objective
 
@@ -86,7 +137,7 @@ Copy the associated source editions, attribution, rights, review evidence and sp
 
 **T1 gate.** Both inventories verify independently using only Pilot 4 paths. All 475 cases match the frozen splits and quotas, and all 525 historical answers match their prompts and model settings. From T2 onward, follow this plan and use only Pilot 4 copies as research inputs. Historical paths serve only as provenance.
 
-**File locations.** Keep the [Pilot 4 runbook, scripts, dependency lock and tests](../scripts/gpu-training/tax-law-pilot-4/) in Git. Keep datasets, model assets, review evidence, packages, returns and rental records in the private Pilot 4 artifact tree. Leave frozen stages unchanged.
+**File locations.** Use the [Pilot 4 README](../scripts/gpu-training/tax-law-pilot-4/README.md) as the single execution runbook. Put stage-specific instructions under headings in that README, including T4 training and validation and T5 sealed inference. Keep scripts, the dependency lock and tests in Git. Keep datasets, model assets, review evidence, packages, returns and rental records in the private Pilot 4 artifact tree. Leave frozen stages unchanged.
 
 ## T2 · Explanation reconstruction
 
@@ -140,7 +191,7 @@ Verify that citations and dependencies resolve, prompts are unique and families 
 
 ## T5 · Sealed evaluation
 
-**Sealed preparation.** The evaluator verifies the T4 freeze and 100 test prompts, prepares the prompt-only package with opaque IDs and hands off a separate inference runbook to the owner. Stop before rental.
+**Sealed preparation.** The evaluator verifies the T4 freeze and 100 test prompts, prepares the prompt-only package with opaque IDs, and gives the owner the verified archive and digest. Stop before rental.
 
 **Owner (RunPod).** On a separate private pod, generate only D’s 100 answers under the frozen T4 settings. Return outputs, logs and checksums directly to the evaluator.
 
@@ -150,11 +201,15 @@ Verify that citations and dependencies resolve, prompts are unique and families 
 
 ## Rental records
 
-For each rental, verify the input checksums before execution and the returned archive and extracted files locally. Terminate the pod and remove remote storage. Use the T1 template to record configuration, hashes, elapsed time, interruptions, cleanup and actual cost in a separate `run-details.txt` alongside each return.
+Both A40 pods were terminated on 30 December 2026. The reported prepaid balance decreases were **$0.60** for [T4](../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t4-validation-001/run-details.txt) and **$0.1869** for [T5](../artifacts/reasoning-foundry/tax-law-pilot-4/20261230-t5-return-001/run-details.txt), about **$0.79** combined. These estimates come from separate before-and-after readings. The retained evidence includes verified extractions and checksum sidecars. Both return archives were removed after verification.
+
+For each rental, verify the input checksums before execution and the returned archive and extracted files locally. Terminate the pod and remove remote storage. Use the [shared run-record template](../scripts/gpu-training/run-details-example.txt) for a fresh `run-details.txt` alongside each return.
 
 ## Shared evaluation
 
 For each case, independently shuffle the four answers and hide model identities and previous grades. Grade all **700 answers** afresh against the same references, including capped responses as returned. Freeze each split’s grades before revealing model identities.
+
+**Include this instruction in every validation and test grading prompt.** Apply the same four criteria to all four answers. Use the reference as a guide to the expected legal outcome. Check every substantive claim, intermediate deduction, calculation and conclusion against the supplied facts and source excerpts. Accept other valid approaches and supported deductions omitted from the reference. Assess errors anywhere in the answer, even when the conclusion is correct. Ignore length, step count, section order and similarity to the reference wording.
 
 Award one point each for a supported conclusion, application to decisive facts, faithful citation of the applicable source and correct handling of missing evidence or limits. Count an answer once as critical if it contains any unsupported tax conclusion or cites a source that contradicts the answer. A full pass requires 4/4 and no critical error. Step count and answer order earn no points.
 

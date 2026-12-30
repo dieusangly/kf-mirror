@@ -59,8 +59,14 @@ def private_tree(root):
     return files
 
 
+def section(path, title):
+    _, heading, body = path.read_text().partition(f"\n## {title}\n")
+    assert heading, f"Missing '{title}' section in {path}"
+    return body.split("\n## ", 1)[0]
+
+
 def replay():
-    status = PLAN.read_text().split("## Status\n")[1].split("## Next action")[0]
+    status = section(PLAN, "Status")
     inventory_pin = file_hash(T4 / "SHA256SUMS")
     assert f"`{inventory_pin}`" in status, "Unrecognized T4 inventory"
     subprocess.run(["sha256sum", "--strict", "--quiet", "-c", "SHA256SUMS"], cwd=T4, check=True)
@@ -185,7 +191,7 @@ def archive_check(root):
 
 
 def runbook_check(pin):
-    text = (TOOLS / "README.md").read_text()
+    text = section(TOOLS / "README.md", "T4 training and validation")
     blocks = re.findall(r"```bash\n(.*?)```", text, re.S)
     assert len(blocks) == 4
     for block in blocks:

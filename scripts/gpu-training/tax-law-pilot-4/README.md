@@ -1,5 +1,12 @@
 # Tax Law Pilot 4 · private RunPod runbook
 
+Both rentals finished on 30 December 2026. See the [results](../../../doc/tax-law-pilot-4-training-plan.md#t5-test-results) and [rental records](../../../doc/tax-law-pilot-4-training-plan.md#rental-records). Use the local replay instructions to verify the completed pilot without renting a pod.
+
+- [T4 training and validation](#t4-training-and-validation) · [Local replay](#local-replay)
+- [T5 sealed inference](#t5-sealed-inference) · [Evaluator replay](#evaluator-replay)
+
+For each rental, use a fresh private pod and a new [run record](../run-details-example.txt). Record the billed amount and source when available. If using opening and closing balances, label the difference as an estimate.
+
 ## T4 training and validation
 
 Use one private A40 48 GB for a fresh Trial D run and its epoch-2 validation. Keep all data and returns under the private Pilot 4 artifact tree. Stop on any mismatch or hold.
@@ -22,7 +29,7 @@ Run once per rental from the repository root in Bash with project Python 3.12. U
   .venv/bin/python -IB scripts/gpu-training/tax-law-pilot-4/prepare.py
   out="$pilot/$(date +%Y%m%d)-t4-validation-001"
   mkdir -m 700 "$out"
-  cp "$prep/run-details-example.txt" "$out/run-details.txt"
+  cp scripts/gpu-training/run-details-example.txt "$out/run-details.txt"
   printf 'Upload only %s\nDownload into %s\n' "$prep/pilot4-t4.tar" "$out"
 )
 ```
@@ -44,7 +51,7 @@ In a fresh pod terminal, confirm one A40 48 GB, Python and disk space before upl
 )
 ```
 
-Upload **only** [pilot4-t4.tar](../../../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t4-preparation-001/pilot4-t4.tar) into that empty directory through the private file browser. Use the same pod throughout.
+Upload **only** [pilot4-t4.tar](../../../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t4-preparation-001/pilot4-t4.tar) into that empty directory through the private file browser. Use the same pod throughout. Inspect logs from the terminal. Opening files in JupyterLab can create `.ipynb_checkpoints` entries that fail return verification.
 
 ### 3 · Verify, smoke and train
 
@@ -107,12 +114,122 @@ Require a local pass for the terminal digest, sidecar, member allowlist, extract
 
 ### 6 · Terminate and record actual cost
 
-Close kernels and terminals. Delete the dedicated remote `/workspace/pilot4` tree including caches, inputs, outputs and archives, then empty remote trash. **Terminate** the pod, remove any remaining rental storage and confirm no compute or storage remains billable. Follow this cleanup on failure too.
+After local verification passes, or after saving diagnostics and checkpoints for a failed run, close the kernels and all but one terminal. In the **RunPod terminal**, delete the pilot directory, including caches, inputs, outputs and archives.
 
-Complete the separate local `run-details.txt` from the [T1 template](../../../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t4-preparation-001/run-details-example.txt). Replace examples with Pilot 4 T4 values. Record hardware, driver, runtime, model revision, both archive hashes (64 hex digits followed by a period), input and return verification, results inventory hash, smoke, timings, throughput, interruptions, cleanup and termination. Enter actual **Total USD** and **Source** from billing or opening and closing balances. Keep the verified return and completed record together for offline evaluation.
+```sh
+cd /workspace && rm -rf -- /workspace/pilot4
+```
+
+Close the terminal and empty the remote trash. **Terminate** the pod, remove any remaining rental storage and confirm no compute or storage remains billable.
+
+Complete the local `run-details.txt` from step 1, including smoke results, both archive hashes, the results inventory hash, **Total USD** and **Source**. Keep the verified return and completed record together for offline evaluation.
 
 ### Local replay
 
 From the repository root, run `.venv/bin/python -IB scripts/gpu-training/tax-law-pilot-4/prepare.py` with the project Python 3.12 environment and private Pilot 4 artifacts. This CPU-only check leaves the rental directory untouched.
 
-[prepare.py](prepare.py) replays T3, rebuilds the upload in a temporary directory, compares it byte for byte with the [frozen package](../../../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t4-preparation-001/checks.json) and runs the [offline tests](test_pilot.py). Step 5 uses the packaged copy of [verify.py](verify.py) beside the original inputs.
+[prepare.py](prepare.py) replays T3, rebuilds the upload in a temporary directory, compares it byte for byte with the [frozen package](../../../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t4-preparation-001/checks.json) and runs the [offline tests](test_pilot.py). Follow the [validation replay](../../../artifacts/reasoning-foundry/tax-law-pilot-4/20261230-t4-evaluation-001/README.md#read-only-replay) to verify the extracted return, grades and paired results.
+
+## T5 sealed inference
+
+After T4 passes, use one new private RunPod pod to generate exactly 100 ordered answers with D epoch 2. Upload only the verified [pilot4-t5.tar](../../../artifacts/reasoning-foundry/tax-law-pilot-4/20261230-t5-preparation-001/pilot4-t5.tar). Keep references, mappings, historical answers and grading materials with the evaluator. Avoid previews, notebooks and chat for individual records. Stop on any mismatch. [Standing authorization](../../../doc/tax-law-pilot-4-training-plan.md#rights-confirmation)
+
+### 1 · Arrange the sealed transfer
+
+The evaluator runs this Bash block from the repository root on the private workstation, outside file sync. Use a fresh suffix if the return path exists. Give the owner only the verified input archive and its digest. Agree on an authenticated transfer directly into the evaluator’s sealed folder before renting.
+
+```bash
+(
+  set -euo pipefail
+  umask 077
+  pilot="$PWD/artifacts/reasoning-foundry/tax-law-pilot-4"
+  prep="$pilot/20261230-t5-preparation-001"
+  (cd "$prep"
+   echo '33ef30ae38712af005b38ef79a554f548573680923b95874411e2a8e67684a12  SHA256SUMS' | sha256sum --strict -c -
+   sha256sum --strict --quiet -c SHA256SUMS
+   sha256sum --strict -c pilot4-t5.tar.sha256)
+  .venv/bin/python -B "$prep/input/inference.py" check
+  out="$pilot/$(date +%Y%m%d)-t5-return-001"
+  mkdir -m 700 "$out" "$out/sealed-evaluation"
+  cp scripts/gpu-training/run-details-example.txt "$out/run-details.txt"
+  printf 'Upload only %s\nEvaluator destination %s\n' "$prep/pilot4-t5.tar" "$out/sealed-evaluation"
+)
+```
+
+Record the quote, opening balance, pod ID, region and start time. Use one A40 48 GB on Secure Cloud with Python 3.12 and venv, a CUDA 13.0-compatible driver, Bash, GNU tools and `flock`. Allow 50 GB container disk and 60 GB disposable pod-local storage. Use authenticated access and avoid shared volumes, persistent network disks and public file links. Keep the pod attended.
+
+### 2 · Verify and run on the new pod
+
+In the pod terminal, check `nvidia-smi`, `python3.12 --version` and `df -h /workspace`. Create an empty directory with `mkdir -m 700 /workspace/pilot4-t5` and transfer only `pilot4-t5.tar` into it. Run the following in Bash.
+
+```bash
+(
+  set -euo pipefail
+  umask 077
+  cd /workspace/pilot4-t5
+  echo '648be87dd57c7fb7106d987279dbfb5b2db6621ef5941d29e1e960591a42320a  pilot4-t5.tar' | sha256sum --strict -c -
+  test ! -e input && test ! -L input || exit 1
+  tar -xf pilot4-t5.tar
+  (cd input && sha256sum --strict -c SHA256SUMS)
+  bash input/inference.sh
+)
+```
+
+The wrapper verifies the dependency lock, runtime, adapter and [frozen T4 settings](../../../artifacts/reasoning-foundry/tax-law-pilot-4/20261230-t4-evaluation-001/pins.json). It loads `Qwen/Qwen3.5-9B` at `c202236235762e1c871ad0ccb60c8ee5ba337b9a` and generates only D’s test answers. It uses BF16, SDPA, seed 3407, greedy decoding, thinking off, one beam, repetition penalty 1 and at most 4,096 new tokens within 16,384. Expect 33 left-padded batches of three and one final prompt in the imported order. Keep capped answers.
+
+Resume only after a generation interruption and after the writer exits. Recheck the archive checksum and compare the extracted files using `tar -df pilot4-t5.tar`. If both pass and neither a results inventory nor a return archive exists, rerun `bash input/inference.sh` in the same directory. The wrapper validates committed records, drops only an unfinished final fragment and restores original batch padding. On any failed check, preserve partial evidence with the evaluator, mark the rental incomplete and proceed to cleanup.
+
+### 3 · Return directly to the evaluator
+
+Wait for the verifier to confirm all 100 ordered D answers. Record the SHA-256 values for the archive and `results/SHA256SUMS` directly from the pod terminal. Transfer only `pilot4-answers.tar.gz` and its `.sha256` sidecar into the evaluator’s sealed folder over authenticated SSH or an authenticated download on the evaluator workstation.
+
+The evaluator runs this Bash block from the local repository root before cleanup. Enter the absolute sealed directory from step 1 and the two terminal digests.
+
+```bash
+(
+  set -euo pipefail
+  umask 077
+  repo="$PWD"
+  prep="$repo/artifacts/reasoning-foundry/tax-law-pilot-4/20261230-t5-preparation-001"
+  (cd "$prep"
+   echo '33ef30ae38712af005b38ef79a554f548573680923b95874411e2a8e67684a12  SHA256SUMS' | sha256sum --strict -c -
+   sha256sum --strict --quiet -c SHA256SUMS)
+  read -r -p 'Sealed destination > ' dest
+  cd -- "${dest:?}"
+  test -f ../run-details.txt
+  chmod 600 pilot4-answers.tar.gz pilot4-answers.tar.gz.sha256
+  read -r -p 'Pod archive SHA-256 > ' pin
+  read -r -p 'Pod results inventory SHA-256 > ' sums
+  [[ $pin =~ ^[0-9a-f]{64}$ && $sums =~ ^[0-9a-f]{64}$ ]]
+  "$repo/.venv/bin/python" -B "$prep/input/inference.py" download --sha256 "$pin"
+  (cd results
+   printf '%s  SHA256SUMS\n' "$sums" | sha256sum --strict -c -
+   sha256sum --strict --quiet -c SHA256SUMS)
+)
+```
+
+Require a local pass for both digests, the sidecar, archive contents, extracted checksums, frozen input, runtime, logs, manifest and all 100 ordered answers. Retry a damaged download into a fresh sealed folder. The evaluator shares only aggregate confirmation with the owner and keeps grading under seal.
+
+### 4 · Terminate and record actual cost
+
+Stop the run processes and remove `/workspace/pilot4-t5`, including the inputs, outputs, archives and cache. Clear the trash and remove any other rental copies. **Terminate** the pod, verify that compute and storage billing have ended, and record anything unconfirmed.
+
+Complete `run-details.txt` alongside `sealed-evaluation/`. Include both archive hashes, the results inventory hash, answer and cap counts, and generation time. Mark smoke as inapplicable. Keep the verified return under seal for evaluation.
+
+### Evaluator replay
+
+Run these checks from the repository root with the private artifacts in place. The first command rebuilds the T5 package in a temporary directory. The second verifies the retained extraction using the packaged verifier.
+
+```bash
+(
+  set -euo pipefail
+  py="$PWD/.venv/bin/python"
+  pilot="$PWD/artifacts/reasoning-foundry/tax-law-pilot-4"
+  prep="$pilot/20261230-t5-preparation-001"
+  "$py" -IB "$prep/replay.py"
+  cd "$pilot/20261230-t5-return-001/sealed-evaluation"
+  "$py" -B "$prep/input/inference.py" verify
+)
+```
+
+Follow the [sealed evaluation replay](../../../artifacts/reasoning-foundry/tax-law-pilot-4/20261230-t5-evaluation-001/sealed-evaluation/README.md) to verify the frozen grades and reproduce the paired results.

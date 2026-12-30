@@ -4,9 +4,12 @@ For tar files, paste the 64-character SHA-256 followed by a period for replay.
 
 Run ID (e.g. 20261228-t5-return-001) =
 Stage (e.g. Tax Law Pilot 3, T5 sealed inference) =
-Provider, region (e.g. RunPod, Europe — region optional) =
+Provider, region (e.g. RunPod Secure Cloud, Europe — region optional) =
+Pod ID =
 GPU and VRAM (e.g. NVIDIA A40 48 GB) =
+Storage (e.g. 50 GB container disk and 60 GB pod-local volume) =
 Runtime (e.g. driver 595.112.13, Python 3.12.3, PyTorch 2.14.1+cu130) =
+Base model and revision =
 
 Execution
 Input tar SHA-256 (if uploaded as a tar archive) =
@@ -16,6 +19,7 @@ Results summary (e.g. 400 answers, 100 per model, 0 cap hits) =
 Execution time (e.g. 56 min 23 s of generation, excluding pauses) =
 Throughput (e.g. 536.83 input tokens/s or 19.09 s/answer) =
 Interruptions or retries (e.g. one failed upload, successful retry) =
+Run timeline (date, time zone, pod start, wrapper start and end, verified termination) =
 
 Verification
 Return tar SHA-256 (checksum of the .tar.gz archive before download) =
@@ -25,6 +29,7 @@ Remote cleanup (e.g. files deleted, no billable storage left) =
 Compute session terminated (yes, no or unknown) =
 
 Cost
+Quote (GPU hourly rate and storage rates) =
 Total USD (this rental only, e.g. 0.82) =
 Source (e.g. owner balance readings of $100.09 and $99.27, or Billing Explorer) =
 
