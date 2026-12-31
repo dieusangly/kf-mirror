@@ -55,5 +55,5 @@
   "embedding_pricing": {
     "usd_per_million_input_tokens": 0.02
   },
-  "cache_dir": "artifacts/embeddings-and-token-counts/embeddings"
+  "cache_dir": "artifacts/cache/semantic/embeddings"
 }

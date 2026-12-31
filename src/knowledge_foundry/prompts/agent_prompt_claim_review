@@ -1,7 +1,7 @@
 Review generated claims and topic classification in three phases:
 prepare → inspect → finalize, against saved originals.
 Follow AGENTS.md and .agents/AGENTS.md.
-Read doc/README.md and doc/aml-cft-pipeline.md.
+Read doc/README.md and doc/knowledge-engineering/pipeline.md.
 
 Session inputs (supply before starting; do not treat placeholders as values):
 RUN_ID = <saved run ID under artifacts/>
@@ -25,7 +25,7 @@ The tool makes no model calls. Set RUN to artifacts/$RUN_ID for these commands:
 
 ```sh
 RUN=artifacts/$RUN_ID
-.venv/bin/python scripts/deterministic_claim_review.py prepare --candidates-dir "$RUN/claim-generation" --classified-dir "$RUN/claim-classification" --initialize-review "$RUN/claim-review/review.json" --output "$RUN/claim-review/report.json"
+.venv/bin/python scripts/knowledge_engineering/deterministic_claim_review.py prepare --candidates-dir "$RUN/claim-generation" --classified-dir "$RUN/claim-classification" --initialize-review "$RUN/claim-review/review.json" --output "$RUN/claim-review/report.json"
 ```
 
 Read the report and pending samples. Initialization refuses to overwrite an
@@ -59,7 +59,7 @@ or a documented inspection blocker. Evaluate the saved judgments and rerun
 checks with the same inputs and settings used for prepare:
 
 ```sh
-.venv/bin/python scripts/deterministic_claim_review.py finalize --candidates-dir "$RUN/claim-generation" --classified-dir "$RUN/claim-classification" --review-file "$RUN/claim-review/review.json" --output "$RUN/claim-review/report.json"
+.venv/bin/python scripts/knowledge_engineering/deterministic_claim_review.py finalize --candidates-dir "$RUN/claim-generation" --classified-dir "$RUN/claim-classification" --review-file "$RUN/claim-review/review.json" --output "$RUN/claim-review/report.json"
 ```
 
 Report automatic/source-review/combined gates, inspected and pending counts,

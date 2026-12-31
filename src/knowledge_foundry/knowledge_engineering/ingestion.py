@@ -246,7 +246,7 @@ def load_ingested(path):
     store = report_path.parent.parent if report_path.parent.name == "snapshots" else report_path.parent
     report = json.loads(report_path.read_text(encoding="utf-8"))
     if report.get("report_version") != 2 or not report.get("artifact_id"):
-        raise ValueError("ingested artifact required; run scripts/ingest.py --output-dir first")
+        raise ValueError("ingested artifact required; run scripts/knowledge_engineering/ingest.py --output-dir first")
     expected = "ingested:" + _digest(json.dumps(report["outcomes"], sort_keys=True, ensure_ascii=False))
     if expected != report["artifact_id"]:
         raise ValueError("ingested snapshot identity mismatch")

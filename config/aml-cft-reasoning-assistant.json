@@ -7,7 +7,7 @@
   "history_turns": 4,
   "datasets_path": "config/aml-cft-reasoning-datasets.json",
   "scenario_search": {
-    "cache_dir": "artifacts/aml-cft-reasoning-assistant/embeddings",
+    "cache_dir": "artifacts/assistant/aml-cft/embeddings",
     "embedding": {
       "provider": "openai",
       "model": "text-embedding-3-small",

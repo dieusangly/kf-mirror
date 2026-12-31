@@ -5,7 +5,7 @@ import json
 from knowledge_foundry.retrieval.artifacts import project
 from knowledge_foundry.retrieval.config import ROOT, load_config
 from knowledge_foundry.structural_chunks import stable_hash
-from scripts.validate_artifact_examples import check, digest, canonical_evidence
+from knowledge_foundry.provenance.bundle import check, digest, canonical_evidence
 
 
 def bundle(passages=None, source_name=None):

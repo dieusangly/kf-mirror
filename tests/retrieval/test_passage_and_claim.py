@@ -229,12 +229,12 @@ def test_mixed_service_preserves_resolution_context_and_exact_citations(store, p
 
 
 def test_query_cli_accepts_mixed_mode(store, published, tmp_path, monkeypatch):
-    from scripts.query import main
+    from scripts.retrieval.query import main
 
     c, sid = published
     path = tmp_path / 'config.json'
     path.write_text(json.dumps(c))
-    monkeypatch.setattr('scripts.query.PostgresStore', lambda: store)
+    monkeypatch.setattr('scripts.retrieval.query.PostgresStore', lambda: store)
     result = main(['Dogs rest exercise', '--corpus', 'animals', '--snapshot-id', sid,
                    '--config', str(path), '--mode', 'passage-and-claim', '--retrieve-only'])
     assert result['mode'] == 'passage-and-claim' and result['evidence']

@@ -56,6 +56,6 @@ contributions historiques et celles des autres comptes.
 
 Le partage peut démarrer avec les dépôts au statut **Enregistré · traitement
 non lancé**. L’ingestion des URL, la structuration, la génération et l’évaluation
-restent gérées par le [pipeline existant](../../doc/aml-cft-pipeline.md).
+restent gérées par le [pipeline existant](../../doc/knowledge-engineering/pipeline.md).
 
 La consultation des cas de droit fiscal se fait dans l’application distincte [Reasoning Foundry](../reasoning_foundry/README.md).

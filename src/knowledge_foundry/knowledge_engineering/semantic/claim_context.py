@@ -276,7 +276,7 @@ def prepare_claim_context(chunked_dir, output_dir, config_path=ROOT / 'config/se
     check(bundle)
     if not bundle['chunks'] or bundle['claims'] or bundle['topics'] or len(bundle['builds']) != 1:
         raise ValueError('input must be an immutable chunk bundle without claims or topics')
-    cache_dir = Path(cache_dir) if cache_dir else ROOT / 'artifacts/embeddings-and-token-counts'
+    cache_dir = Path(cache_dir) if cache_dir else ROOT / 'artifacts/cache/semantic'
     if cache_dir.resolve().is_relative_to(Path(chunked_dir).resolve()):
         raise ValueError('mutable cache cannot be inside the saved input run')
     if cache_dir.resolve().is_relative_to(output_dir.resolve()) or output_dir.resolve().is_relative_to(cache_dir.resolve()):

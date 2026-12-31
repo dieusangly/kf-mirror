@@ -7,15 +7,20 @@ from knowledge_foundry.reasoning_foundry.extensions import RIGHTS, envelope
 from knowledge_foundry.shared.hashing import stable_hash
 
 from .case_catalog import visible_cases
-from .case_edition import read_case_edition
+from .case_edition import read_training_edition
 from .foundry import Foundry, catalog_entry
 
 
+# The archived Pilot 1 exporter imports this name.
+CASE_EDITION_SHA256 = "6fe771e756510b99a1767d21b563a4a8b1477bb415c7f67e9e9ba6e16ba161c9"
+
 FISCAL_PREFIX = "fiscal/"
-CASE_EDITION = "20261218-t3-cases-001"
-CASE_EDITION_SHA256 = "558c63106d50a356e6ee747615c22f319858caf1113779806de09b60f996cc16"
-SOURCE_EDITION = "20261218-t1-sources-001"
-SOURCE_EDITION_SHA256 = "f905657267b9c768fda2e25f563042d95183b36894a5da1b24b2e28b07cd7563"
+PILOT = "tax-law-pilot-4"
+SOURCE_EDITION = "20261229-t1-migration-001"
+EXPLANATION_EDITION = "20261229-t2-explanations-001"
+CASE_EDITION = "20261229-t3-export-001"
+TRAINING_MANIFEST_SHA256 = "0a270b6ce68dc4e21205f9f41e5cd283f01bc0335d610aaf99ac095248a7d0f7"
+# Trial D retained the original P2 case identifiers and replaced the explanations.
 # One easy case, an intermediate base and variant, and a difficult case per subject.
 CASE_SELECTION = {
     "P2-MF-01.1@1": "Assujettissement de la société mère",
@@ -42,11 +47,11 @@ CASE_SELECTION = {
 
 
 def installed_case_edition(runs):
-    pilot = runs / "tax-law-pilot-2"
+    pilot = runs / PILOT
     folder = pilot / CASE_EDITION
     if folder.is_dir():
-        return read_case_edition(folder, CASE_EDITION_SHA256, pilot / SOURCE_EDITION,
-                                 SOURCE_EDITION_SHA256, CASE_SELECTION, prefix=FISCAL_PREFIX)
+        return read_training_edition(folder, TRAINING_MANIFEST_SHA256, pilot / SOURCE_EDITION,
+                                     pilot / EXPLANATION_EDITION, CASE_SELECTION, prefix=FISCAL_PREFIX)
     return None
 
 
@@ -92,7 +97,7 @@ class PublishedCatalogFoundry(Foundry):
         with closing(sqlite3.connect(self.store.path)) as db:
             reviewer = self.can_read_answers(db, user)
         summary["answer_feedback"] = reviewer
-        summary["consultation_label"] = "Pilot 2"
+        summary["consultation_label"] = "Pilot 4"
         for pin, row in self.published.items():
             summary["records"].append(catalog_entry(pin, row, prefix=FISCAL_PREFIX))
         if reviewer:
@@ -143,5 +148,5 @@ def installed_foundry(root, store, public_origin, *, account_access=False):
         authorized_by="Espace local de consultation", timestamp="2026-12-10T00:00:00Z",
         mode="production", use="engineering", supersessions=[], split_groups=[],
     )
-    return PublishedCatalogFoundry(store, [], base, runs / "tax-law-pilot-2" / SOURCE_EDITION,
+    return PublishedCatalogFoundry(store, [], base, runs / PILOT / SOURCE_EDITION / "sources",
                                    edition=edition, account_access=account_access)

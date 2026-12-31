@@ -1,5 +1,4 @@
 import hashlib
-import importlib.util
 import json
 import os
 from pathlib import Path
@@ -11,15 +10,55 @@ import pytest
 
 from knowledge_foundry.shared.hashing import stable_hash
 from knowledge_foundry.shared.paths import REPOSITORY_ROOT
+from scripts.training.replay_plan import replay_plan
 
 
 @pytest.fixture(scope="module")
 def dataset():
+    from scripts.training import export_tax_law_dataset
+    return export_tax_law_dataset
+
+
+def test_pilot_2_frozen_exporter(dataset):
+    # The archived inputs.sha256 checks the file at this exact path before import.
     path = REPOSITORY_ROOT / "scripts/export_tax_law_dataset.py"
-    spec = importlib.util.spec_from_file_location("tax_law_dataset", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == "9ffc7c01094ad941d8db9bb6427ce37e2744d3629eb47d4c8a87abe2a1238701"
+    assert Path(dataset.__file__).resolve() == path
+
+
+def test_pilot_2_replay_record(dataset, tmp_path):
+    with replay_plan(2, directory=tmp_path) as path:
+        record = path.read_text(encoding="utf-8")
+    assert not path.exists()
+    assert dataset.QWEN in record
+    assert dataset.QWEN_REVISION in record
+    confirmation, = (p for p in record.split("\n\n") if p.startswith("**Owner confirmation, 17 December 2026.**"))
+    assert hashlib.sha256(confirmation.encode()).hexdigest() == "78a699f5fb50abe6401db22f4139bdb43df53bce3e64476165e9d9a247b2c49f"
+
+
+@pytest.mark.parametrize("pilot,following,digest", [
+    (3, "T1", "1af7a85120c25784e8fa8b6a3739a225db6cbdee4ae1c2f137a7211795defbb7"),
+    (4, "Dataset", "5184d6d8077ef555952e486ff2fb0585135981a0fe4de64d8dc59145638796c7"),
+])
+def test_frozen_rights_sections(pilot, following, digest, tmp_path):
+    with replay_plan(pilot, directory=tmp_path) as path:
+        assert path.name == f"tax-law-pilot-{pilot}-training-plan.md"
+        body = path.read_text().split("## Rights confirmation\n")[1].split(f"## {following}")[0].strip()
+        assert hashlib.sha256(body.encode()).hexdigest() == digest
+
+
+def test_replay_plan_cleanup_and_collision(dataset, tmp_path):
+    path = tmp_path / dataset.PLAN.name
+    with pytest.raises(RuntimeError, match="replay failed"):
+        with replay_plan(1, directory=tmp_path):
+            dataset.verify_owner_approval(path.read_text())
+            raise RuntimeError("replay failed")
+    assert not path.exists()
+    path.write_text("existing record")
+    with pytest.raises(FileExistsError):
+        with replay_plan(1, directory=tmp_path):
+            pytest.fail("overwrote an existing record")
+    assert path.read_text() == "existing record"
 
 
 def test_future_case_referral_uses_every_exact_task_version(dataset):
@@ -103,10 +142,9 @@ def edition_fixture(dataset, monkeypatch, tmp_path):
     frozen = Path("20261207-t3-001/split-manifest.json")
     (lots / frozen).parent.mkdir()
     shutil.copyfile(source_lots / frozen, lots / frozen)
-    plan = tmp_path / dataset.PLAN
-    plan.parent.mkdir()
-    shutil.copyfile(REPOSITORY_ROOT / dataset.PLAN, plan)
-    return lots, plan, Path(qwen)
+    (tmp_path / "doc").mkdir()
+    with replay_plan(1, directory=tmp_path / "doc") as plan:
+        yield lots, plan, Path(qwen)
 
 
 def test_dedicated_export_replays_edition_and_excludes_holds(dataset, edition_fixture):

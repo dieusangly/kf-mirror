@@ -26,6 +26,24 @@ from knowledge_foundry.shared.paths import REPOSITORY_ROOT as ROOT, run_path
 
 STAGES = ('ingest', 'parse', 'parsing_evaluation', 'parsing_review', 'chunk', 'chunk_review', 'accept', 'structure',
           'summaries', 'generate', 'classify', 'claim_review', 'graph', 'index', 'retrieval', 'publish')
+STAGE_SCRIPTS = {
+    'ingest': 'knowledge_engineering/ingest.py',
+    'parse': 'knowledge_engineering/parse.py',
+    'parsing_evaluation': 'deterministic_document_structuring_review.py',
+    'parsing_review': 'deterministic_document_structuring_review.py',
+    'chunk': 'knowledge_engineering/chunk.py',
+    'chunk_review': 'deterministic_document_structuring_review.py',
+    'accept': 'knowledge_engineering/accept_structure.py',
+    'structure': 'knowledge_engineering/build_semantic_clusters.py',
+    'summaries': 'knowledge_engineering/generate_summaries.py',
+    'generate': 'knowledge_engineering/generate_claims.py',
+    'classify': 'knowledge_engineering/classify_claims.py',
+    'claim_review': 'knowledge_engineering/deterministic_claim_review.py',
+    'graph': 'knowledge_engineering/render_knowledge_graph.py',
+    'index': 'retrieval/index_artifacts.py',
+    'retrieval': 'evaluation/evaluate_retrieval.py',
+    'publish': 'retrieval/index_artifacts.py',
+}
 DEPS = {'ingest': (), 'parse': ('ingest',), 'parsing_evaluation': ('parse',),
         'parsing_review': ('parsing_evaluation',), 'chunk': ('parsing_review',), 'chunk_review': ('chunk',), 'accept': ('parsing_review', 'chunk_review'), 'structure': ('accept',),
         'summaries': ('structure',), 'generate': ('structure',), 'classify': ('generate',),
@@ -151,12 +169,24 @@ def reviewer_environment(run_id):
         yield {**os.environ, 'CODEX_HOME': str(runtime)}
 
 
+def script_stages(root):
+    # Shared commands invalidate the first stage that uses them and its dependents.
+    stages = {}
+    for stage in STAGES:
+        stages.setdefault((root / 'scripts' / STAGE_SCRIPTS[stage]).resolve(), stage)
+    # The frozen parsing audit imports the original path, which delegates to evaluation.
+    for script in ('validate_artifact_examples.py', 'evaluation/validate_artifact_examples.py'):
+        stages[(root / 'scripts' / script).resolve()] = 'parsing_evaluation'
+    return stages
+
+
 def input_identity(root, config_path):
     workflow_config = read(config_path)
     files = [config_path, root / 'requirements.txt', root / workflow_config['retrieval_cases']]
     if workflow_config.get('parsing_review_required_pages'):
         files.append(root / workflow_config['parsing_review_required_pages'])
-    for directory in ('config', 'src', 'scripts', 'schemas', 'apps/kpg_viewer'):
+    files += [p for p in (root / 'scripts/workflow.py', *script_stages(root)) if p.is_file()]
+    for directory in ('config', 'src', 'schemas', 'apps/kpg_viewer'):
         files += [p for p in (root / directory).rglob('*') if p.is_file()
                   and '__pycache__' not in p.parts and p.suffix != '.pyc']
     pipeline_path = root / read(config_path)['pipeline']
@@ -310,9 +340,12 @@ class Workflow:
         changed = {path for path in previous.keys() | current.keys() if previous.get(path) != current.get(path)}
         stages = set()
         pipeline = str(self.pipeline_path.resolve())
+        commands = script_stages(self.root)
         for path in changed:
             name = Path(path).name
-            if path == pipeline:
+            if Path(path) in commands:
+                stages.add(commands[Path(path)])
+            elif path == pipeline:
                 before = self.state.get('pipeline_config', {})
                 after = read(self.pipeline_path)
                 for key in before.keys() | after.keys():
@@ -506,65 +539,63 @@ class Workflow:
         path = lambda key: str(self.root / c[key])
         dep = lambda stage: str(self.bundle_directory(stage))
         bundle = self.bundle_directory(name, out)
-        args = {}
         if name == 'ingest':
-            args[name] = ['ingest.py', '--config', path('pipeline'), '--output-dir', str(out)]
+            args = ['--config', path('pipeline'), '--output-dir', str(out)]
         if name == 'parse':
-            args[name] = ['parse.py', '--config', path('pipeline'), '--output-dir', str(bundle),
-                          '--run-id', self.state['run_id'], '--ingested-dir', str(self.output('ingest'))]
+            args = ['--config', path('pipeline'), '--output-dir', str(bundle),
+                    '--run-id', self.state['run_id'], '--ingested-dir', str(self.output('ingest'))]
             if self.native_input_dir:
-                args[name] += ['--native-input-dir', str(self.native_input_dir)]
+                args += ['--native-input-dir', str(self.native_input_dir)]
         if name == 'parsing_evaluation':
-            args[name] = ['deterministic_document_structuring_review.py', 'prepare',
-                          '--checkpoint', 'parsing', '--audit-only', '--parsed-dir', dep('parse'),
-                          '--source-root', str(self.source_root), '--output', str(out / 'report.json')]
+            args = ['prepare',
+                    '--checkpoint', 'parsing', '--audit-only', '--parsed-dir', dep('parse'),
+                    '--source-root', str(self.source_root), '--output', str(out / 'report.json')]
         if name == 'chunk':
-            args[name] = ['chunk.py', '--config', path('pipeline'), '--input-dir', dep('parse'), '--output-dir', str(bundle)]
+            args = ['--config', path('pipeline'), '--input-dir', dep('parse'), '--output-dir', str(bundle)]
         if name == 'accept':
-            args[name] = ['accept_structure.py', '--input-dir', dep('chunk'),
-                          '--parsing-review', str(self.output('parsing_review') / 'report.json'),
-                          '--chunk-review', str(self.output('chunk_review') / 'report.json')]
+            args = ['--input-dir', dep('chunk'),
+                    '--parsing-review', str(self.output('parsing_review') / 'report.json'),
+                    '--chunk-review', str(self.output('chunk_review') / 'report.json')]
         if name == 'structure':
-            args[name] = ['build_semantic_clusters.py', '--chunked-dir', dep('chunk'),
-                          '--config', path('structural'),
-                          '--output-dir', str(bundle), '--cache-dir', str(self.root / 'artifacts/embeddings-and-token-counts')]
+            args = ['--chunked-dir', dep('chunk'),
+                    '--config', path('structural'),
+                    '--output-dir', str(bundle), '--cache-dir', str(self.root / 'artifacts/cache/semantic')]
         if name in {'generate', 'summaries'}:
-            args[name] = [('generate_claims.py' if name == 'generate' else 'generate_summaries.py'),
-                          '--context-dir', dep('structure'), '--config', path('claims' if name == 'generate' else 'summaries'),
-                          '--output-dir', str(bundle)]
+            args = ['--context-dir', dep('structure'), '--config', path('claims' if name == 'generate' else 'summaries'),
+                    '--output-dir', str(bundle)]
             if name == 'summaries':
-                args[name] += ['--cache-dir', str(self.root / 'artifacts/summary-cache')]
+                args += ['--cache-dir', str(self.root / 'artifacts/cache/summaries')]
             elif (bundle / 'generation-checkpoint.json').exists() and not (bundle / 'build-manifest.json').exists():
-                args[name] += ['--resume']
+                args += ['--resume']
             elif name == 'generate':
                 prior = [e for e in self.state['history'] if e.get('stage') == 'generate' and
                          e.get('input_identity_sha256') == hashlib.sha256(json.dumps(self.state['identity'], sort_keys=True).encode()).hexdigest()]
                 if prior:
                     previous = Path(prior[-1].get('bundle_directory', self.bundle_directory('generate', prior[-1]['directory'])))
                     if (previous / 'report.json').exists() and read(previous / 'report.json').get('status') == 'partial':
-                        args[name] += ['--retry-failed-from', str(previous)]
+                        args += ['--retry-failed-from', str(previous)]
         if name == 'classify':
-            args[name] = ['classify_claims.py', '--candidates-dir', dep('generate'), '--config', path('claims'),
-                          '--taxonomy', path('taxonomy'), '--output-dir', str(bundle)]
+            args = ['--candidates-dir', dep('generate'), '--config', path('claims'),
+                    '--taxonomy', path('taxonomy'), '--output-dir', str(bundle)]
             if (bundle / 'classification-checkpoint.json').exists() and not (bundle / 'build-manifest.json').exists():
-                args[name] += ['--resume']
+                args += ['--resume']
         if name == 'graph':
-            args[name] = ['render_knowledge_graph.py', '--bundle', dep('classify') + '/artifact-bundle.json',
-                          '--claim-generation-dir', dep('generate'), '--summary-dir', dep('summaries'),
-                          '--output', str(out / 'graph.html')]
+            args = ['--bundle', dep('classify') + '/artifact-bundle.json',
+                    '--claim-generation-dir', dep('generate'), '--summary-dir', dep('summaries'),
+                    '--output', str(out / 'graph.html')]
         if name == 'index':
-            args[name] = ['index_artifacts.py', 'import', '--corpus', c['corpus'], '--config', path('retrieval'),
-                          '--preparation-dir', dep('structure'), '--claims-dir', dep('classify'),
-                          '--summaries-dir', dep('summaries'), '--embed-missing']
+            args = ['import', '--corpus', c['corpus'], '--config', path('retrieval'),
+                    '--preparation-dir', dep('structure'), '--claims-dir', dep('classify'),
+                    '--summaries-dir', dep('summaries'), '--embed-missing']
         if name == 'retrieval':
             snapshot = read(self.output('index') / 'stdout.log')['snapshot_id']
-            args[name] = ['evaluate_retrieval.py', '--corpus', c['corpus'], '--config', path('retrieval'),
-                          '--snapshot-id', snapshot, '--unpublished', '--cases', path('retrieval_cases'), '--modes', 'passage', 'claim', 'summary',
-                          '--no-rerank', '--check-excerpts', '--output', str(out / 'report.json')]
+            args = ['--corpus', c['corpus'], '--config', path('retrieval'),
+                    '--snapshot-id', snapshot, '--unpublished', '--cases', path('retrieval_cases'), '--modes', 'passage', 'claim', 'summary',
+                    '--no-rerank', '--check-excerpts', '--output', str(out / 'report.json')]
         if name == 'publish':
             snapshot = read(self.output('index') / 'stdout.log')['snapshot_id']
-            args[name] = ['index_artifacts.py', 'publish', '--corpus', c['corpus'], '--snapshot-id', snapshot]
-        return [sys.executable, str(self.root / 'scripts' / args[name][0]), *args[name][1:]]
+            args = ['publish', '--corpus', c['corpus'], '--snapshot-id', snapshot]
+        return [sys.executable, str(self.root / 'scripts' / STAGE_SCRIPTS[name]), *args]
 
     def review_command(self, name, out):
         args = ['--manifest', str(self.manifest_path), '--review-policy', str(self.root / 'config/review-policy.json'),
@@ -580,14 +611,10 @@ class Workflow:
         else:
             args += ['--candidates-dir', str(self.bundle_directory('generate')), '--classified-dir', str(self.bundle_directory('classify')),
                      '--source-root', str(self.source_root), '--taxonomy', str(self.root / self.config['taxonomy'])]
-            script = 'deterministic_claim_review.py'
-        if name in {'parsing_review', 'chunk_review'}:
-            script = 'deterministic_document_structuring_review.py'
-            args = ['finalize' if (out / 'review.json').exists() else 'prepare', *args]
-        else:
-            args = ['finalize' if (out / 'review.json').exists() else 'prepare', *args]
+        args = ['finalize' if (out / 'review.json').exists() else 'prepare', *args]
+        if name == 'claim_review':
             args += ['--review-file' if (out / 'review.json').exists() else '--initialize-review', str(out / 'review.json')]
-        return [sys.executable, str(self.root / 'scripts' / script), *args]
+        return [sys.executable, str(self.root / 'scripts' / STAGE_SCRIPTS[name]), *args]
 
     def render_review_pages(self, out):
         sources = {e['source_id']: self.source_root / e['local_path'] for e in read(self.manifest_path)['sources']}

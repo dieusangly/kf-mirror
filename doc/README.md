@@ -1,16 +1,29 @@
-# Knowledge Foundry
+# Project guides
 
-## Find a guide
+[Repository overview](../README.md) · [Architecture and imports](architecture.md) · [Offline regression checks](validation/regression-baseline.md) · [Local storage](../artifacts/README.md)
 
-| Task | Guides |
+## Choose a task
+
+| Task | Guide |
 | --- | --- |
-| Understand the package or verify a checkout | [Architecture and import paths](architecture.md), [offline regression checks](regression-baseline.md) |
-| Build a document corpus | [Pipeline commands](aml-cft-pipeline.md) for the 13-document AML/CFT corpus, [provider configuration and adapters](providers.md), [downstream uses of claims and summaries](downstream-uses.md) |
-| Compare document processing and retrieval | [Structuring benchmarks and quality gates](benchmarks.md), [retrieval results on 123 unreviewed questions](retrieval-evaluation-123q-20261103.md), [survey of approaches](state-of-the-art.md) |
-| Work with reasoning cases | [Pilot procedure and accepted datasets](aml-cft-reasoning-pilot.md), [beneficial ownership batch](aml-cft-bo-batch-handoff.md), [KYC batch](aml-cft-kyc-batch-handoff.md) |
-| Run or evaluate an application | [Unified assistant](aml-cft-reasoning-assistant.md) with [direct document search](aml-cft-pipeline.md#8-run-the-document-assistant), [reasoning assistant evaluation and final review](aml-cft-reasoning-assistant-evaluation.md), [Corpus LCB-FT](../apps/contributors/README.md) and [Reasoning Foundry](../apps/reasoning_foundry/README.md) |
-| Run a Tax Law fine-tuning pilot | [Pilot 1 procedure and results](tax-law-pilot-1-training-plan.md#active-next-session-handoff) · [Pilot 2 training plan](tax-law-pilot-2-training-plan.md) · [Pilot 3 training and evaluation](tax-law-pilot-3-training-plan.md) · [Pilot 4 training and evaluation](tax-law-pilot-4-training-plan.md) |
-| Verify the Chrysalide open-data inventory | [Source checks and expected report](verification-inventaire-open-data.md) |
+| Ingest, structure and review the 13 AML/CFT originals | [Pipeline commands](knowledge-engineering/pipeline.md) · [Provider configuration and adapters](knowledge-engineering/providers.md) |
+| Use claims, topics and summaries | [Downstream uses and limitations](knowledge-engineering/downstream-uses.md) · [Provenance graph](knowledge-engineering/pipeline.md#6-build-the-knowledge-provenance-graph) |
+| Model evidence, accept contributions and publish revisions | [Reasoning Foundry contracts and walkthrough](reasoning-foundry/contracts-and-workflow.md) |
+| Review cases and submit feedback | [Tax Law case explorer](../apps/reasoning_foundry/README.md) · [Corpus LCB-FT](../apps/contributors/README.md) |
+| Run the Assistant | [Routing and symbolic reasoning](applications/assistant.md) · [Direct document search](knowledge-engineering/pipeline.md#8-run-the-document-assistant) |
+| Reproduce results or run a training procedure | [AML/CFT experiments](../pilots/README.md#amlcft) · [Tax Law plans and GPU runbooks](../pilots/README.md#french-tax-law) |
+
+Each [Tax Law pilot](../pilots/README.md#french-tax-law) keeps approvals,
+decisions and results in `training_plan.md` and execution steps in `gpu_runbook.md`.
+
+The pinned structuring prompt starts with [document review](aml-cft-pipeline.md)
+and [provider evidence](providers.md). The frozen Assistant evaluation configuration
+uses the [original scoring guide path](aml-cft-reasoning-assistant-evaluation.md).
+
+## Research and history
+
+- [Document processing survey](research/state-of-the-art.md) and [Chrysalide open-data inventory checks](research/verification-inventaire-open-data.md)
+- [Architecture review evidence](validation/regression-baseline.md#architecture-audit-records) and [retired KYC and beneficial ownership development plan](https://github.com/baracodadailyhealthtech/knowledge-foundry/blob/0810d67347640ffada1d3100db7da4c3edfe4b9f/doc/reasoning-foundry-development-plan.md)
 
 ## How the document pipeline works
 

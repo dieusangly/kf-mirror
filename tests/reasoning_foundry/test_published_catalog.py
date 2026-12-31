@@ -1,4 +1,5 @@
 """Regression coverage for the standalone, pinned consultation edition."""
+from collections import Counter
 from hashlib import sha256
 import json
 
@@ -7,6 +8,7 @@ import pytest
 from knowledge_foundry.applications.contributors import published_catalog as catalog
 from knowledge_foundry.reasoning_foundry.contracts import pin_records, record_key
 from knowledge_foundry.shared.hashing import stable_hash
+from knowledge_foundry.shared.paths import REPOSITORY_ROOT
 from knowledge_foundry.storage.accounts import Accounts
 from knowledge_foundry.storage.contributions import Contributions
 from knowledge_foundry.storage.foundry import grant_role
@@ -14,7 +16,7 @@ from knowledge_foundry.storage.foundry import grant_role
 
 def write_pinned(path, value):
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(value))
+    path.write_text(json.dumps(value) + "\n")
     return sha256(path.read_bytes()).hexdigest()
 
 
@@ -28,6 +30,37 @@ def test_historical_lot_is_never_an_installed_edition(tmp_path, parent):
     assert catalog.installed_case_edition(runs) is None
 
 
+def test_pilot_2_is_not_a_fallback(tmp_path):
+    old = tmp_path / "tax-law-pilot-2/20261218-t3-cases-001"
+    old.mkdir(parents=True)
+    (old / "train.reviewed.json").write_text("retired")
+    assert catalog.installed_case_edition(tmp_path) is None
+
+
+def test_installed_trial_d_selection():
+    runs = REPOSITORY_ROOT / "artifacts/reasoning-foundry"
+    pilot = runs / "tax-law-pilot-4"
+    if not (pilot / "20261229-t3-export-001").is_dir():
+        pytest.skip("Install the private Pilot 4 training artifacts to verify the live catalog")
+    edition = catalog.installed_case_edition(runs)
+    rows = edition.catalog["cases"]
+    assert len(rows) == len(edition.answers) == len(edition.explanations) == 20
+    assert {row["origin"]["lot"] for row in rows} == {"20261229-t3-export-001"}
+    assert sum(bool(row["variant_of"]) for row in rows) == 5
+    cases = [edition.published[row["origin"]["pin"]] for row in rows]
+    assert {case["split"] for case in cases} == {"train"}
+    assert Counter(case["sujet"] for case in cases) == {
+        "Régime mère-fille": 4, "Déductibilité des charges": 4, "Déficits fiscaux": 4,
+        "TVA — droit à déduction": 4, "Procédures fiscales": 4,
+    }
+    lines = (pilot / "20261229-t2-explanations-001/accepted.jsonl").read_bytes().splitlines()
+    accepted = {item["case"]: item for item in map(json.loads, lines)}
+    for case in cases:
+        pin = record_key(case)
+        assert edition.explanations[pin] == accepted[pin]["explanation"]
+        assert edition.decisions[edition.explanations[pin]["reference"]]["targets"] == accepted[pin]["targets"]
+
+
 def test_local_catalog_starts_without_historical_lots_and_preserves_permissions(tmp_path, monkeypatch):
     store = tmp_path / "existing.sqlite3"
     accounts = Accounts(store)
@@ -38,9 +71,11 @@ def test_local_catalog_starts_without_historical_lots_and_preserves_permissions(
     assert catalog.installed_foundry(tmp_path, store, None) is None
     runs = tmp_path / "artifacts/reasoning-foundry"
     assert catalog.installed_foundry(tmp_path, store, "https://shared.example") is None
-    pilot = runs / "tax-law-pilot-2"
+    pilot = runs / "tax-law-pilot-4"
     folder = pilot / catalog.CASE_EDITION
-    sources = pilot / catalog.SOURCE_EDITION
+    training = pilot / "20261229-t1-migration-001"
+    reviews = pilot / "20261229-t2-explanations-001"
+    sources = training / "sources"
     original = sources / "originals/test.xml"
     original.parent.mkdir(parents=True)
     original.write_text("<texte>Texte fiscal.</texte>")
@@ -73,12 +108,40 @@ def test_local_catalog_starts_without_historical_lots_and_preserves_permissions(
     review_decision = {"targets": pin_records([raw_case, raw_reference, explanation]),
                        "decision": "accepted", "independent": True, "blind_batch": "MF", "position": 1,
                        "comparison": "Fixture review."}
-    reviewed = [{"case": raw_case, "answer": raw_reference, "explanation": explanation,
-                 "editions": editions, "excerpts": excerpts, "review": review_decision}]
-    reviewed_file = folder / "train.reviewed.json"
+    packet = {"split": "train", "cases": [
+        {"case": raw_case, "answer": raw_reference, "explanation": explanation,
+         "editions": editions, "excerpts": excerpts, "review": review_decision, "open_holds": [],
+         "rights": {"decision": "cleared", "targets": review_decision["targets"]}}]}
+    revised = explanation | {"version": 2, "steps": [explanation["steps"][0] | {"action": "Justifier"}]}
+    targets = pin_records([raw_case, raw_reference, revised])
+    final = {"decision": "accepted", "reviewer": "A", "n": 1, "targets": targets,
+             "comparison": "Pilot 4 review."}
+    history = [{"decision": "accepted", "file": "A.1.jsonl", "review_sha256": stable_hash(final)}]
+    accepted = {"case": case_pin, "n": 1, "reviewer": "A", "explanation": revised,
+                "targets": targets, "history": history}
+    row = {"case": case_pin, "answer": ref_pin, "explanation": record_key(revised),
+           "n": 1, "status": "qualified", "targets": targets, "reviewer": "A", "history": history,
+           "review_sha256": stable_hash(final), "original_review_sha256": stable_hash(review_decision)}
+    manifest = {"stage": "T3", "trial": "D", "split": "train", "date": "2026-12-29",
+                "holds": [], "reviews": {"independent_ai_reviewers": 1}, "rows": [row], "inputs": {}, "files": {}}
+    accepted_file = reviews / "accepted.jsonl"
+
+    def install():
+        manifest["inputs"][training.name] = {
+            "training/train.packet.json": write_pinned(training / "training/train.packet.json", packet),
+            "sources/source-register.v1.json": write_pinned(sources / "source-register.v1.json", register),
+        }
+        row["accepted_line_sha256"] = write_pinned(accepted_file, accepted)
+        manifest["inputs"][reviews.name] = {
+            "accepted.jsonl": row["accepted_line_sha256"],
+            "reviews/A.1.jsonl": write_pinned(reviews / "reviews/A.1.jsonl", final),
+        }
+        row["jsonl_line_sha256"] = write_pinned(folder / "train-d.jsonl", {"prompt": [], "completion": []})
+        manifest["files"]["train-d.jsonl"] = row["jsonl_line_sha256"]
+        monkeypatch.setattr(catalog, "TRAINING_MANIFEST_SHA256", write_pinned(folder / "manifest.json", manifest))
+
     monkeypatch.setattr(catalog, "CASE_SELECTION", {case_pin: "Fixture"})
-    monkeypatch.setattr(catalog, "CASE_EDITION_SHA256", write_pinned(reviewed_file, reviewed))
-    monkeypatch.setattr(catalog, "SOURCE_EDITION_SHA256", write_pinned(sources / "source-register.v1.json", register))
+    install()
     # The consultation loader must never try to open these splits.
     (folder / "validation.reviewed.json").write_text("invalid validation data")
     (folder / "sealed-evaluation").mkdir()
@@ -86,11 +149,12 @@ def test_local_catalog_starts_without_historical_lots_and_preserves_permissions(
     scenario = raw_case | {"kind": "scenario", "label": "Fixture",
                            "typology": ["ty-p2-droit-fiscal@1", "ty-fisc-s-p2-mf@1", "ty-p2-mf-01@1"]}
     reference = raw_reference | {"kind": "reference"}
-    decision = review_decision | {"date": "2026-12-18"}
+    decision = final | {"independent": True, "blind_batch": "A", "position": 1, "date": "2026-12-29"}
     admin = {"id": 1, "admin": True}
     active = catalog.installed_foundry(tmp_path, store, None)
     try:
         combined = active.summary(admin)
+        assert combined["consultation_label"] == "Pilot 4"
         digest = combined["base_sha256"]
         assert combined["dispositions"] == []
         assert {r["pin"] for r in combined["records"] if r["kind"] == "scenario"} == {catalog.FISCAL_PREFIX + case_pin}
@@ -121,7 +185,8 @@ def test_local_catalog_starts_without_historical_lots_and_preserves_permissions(
         assert entries[answer_key]["typology"] == entries[key]["typology"]
         reviewer_scenario = active.record(admin, key)
         assert reviewer_scenario["answer"] == active.record(admin, answer_key)["record"] == reference
-        assert reviewer_scenario["explanation"] == explanation
+        assert reviewer_scenario["explanation"] == revised
+        assert reviewer_scenario["answer_lot"] == "20261229-t3-export-001"
         assert reviewer_scenario["answer_review"] == decision
         assert not reviewer_scenario["reviewer_access_required"]
         # A demo receipt must stay a demo receipt, even when the existing store is in Production.
@@ -169,7 +234,7 @@ def test_local_catalog_starts_without_historical_lots_and_preserves_permissions(
         contributor = {"id": 3, "admin": False}
         assert reopened.summary(contributor)["answer_feedback"]
         details = reopened.record(contributor, key)
-        assert details["answer"] == reference and details["explanation"] == explanation
+        assert details["answer"] == reference and details["explanation"] == revised
         assert details["answer_review"] == decision and not details["reviewer_access_required"]
         assert reopened.record(contributor, answer_key)["record"] == reference
         deposit = reopened.change(contributor, "submit", review, demonstration=True)
@@ -192,16 +257,26 @@ def test_local_catalog_starts_without_historical_lots_and_preserves_permissions(
     with pytest.raises(ValueError, match="Original fiscal incorrect"):
         catalog.installed_case_edition(runs)
     original.write_text("<texte>Texte fiscal.</texte>")
-    reviewed_file.write_text("[]")
+    accepted_file.write_text("[]")
     with pytest.raises(ValueError, match="incorrect"):
         catalog.installed_case_edition(runs)
+    row["status"] = "held"
+    install()
+    with pytest.raises(ValueError):
+        catalog.installed_case_edition(runs)
+    row["status"] = "qualified"
+    final["decision"] = "rejected"
+    install()
+    with pytest.raises(ValueError):
+        catalog.installed_case_edition(runs)
+    final["decision"] = "accepted"
     review_decision["decision"] = "pending"
-    monkeypatch.setattr(catalog, "CASE_EDITION_SHA256", write_pinned(reviewed_file, reviewed))
+    install()
     with pytest.raises(ValueError, match="Relecture fiscale incomplète"):
         catalog.installed_case_edition(runs)
     review_decision["decision"] = "accepted"
     raw_case["split"] = "test"
     review_decision["targets"] = pin_records([raw_case, raw_reference, explanation])
-    monkeypatch.setattr(catalog, "CASE_EDITION_SHA256", write_pinned(reviewed_file, reviewed))
+    install()
     with pytest.raises(ValueError, match="Relecture fiscale incomplète"):
         catalog.installed_case_edition(runs)

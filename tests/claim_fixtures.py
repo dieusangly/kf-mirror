@@ -10,7 +10,7 @@ from knowledge_foundry.claim_generation_and_classification import (
 from knowledge_foundry.claim_context import load_settings, prepare_claim_context as _prepare_claim_context
 from knowledge_foundry.document_structure import structure_snapshot
 from knowledge_foundry.structural_chunks import assemble_structural_chunks, stable_hash
-from scripts.validate_artifact_examples import check
+from knowledge_foundry.provenance.bundle import check
 
 
 

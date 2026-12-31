@@ -249,14 +249,28 @@ class ContributorHandler(BaseHTTPRequestHandler):
         return record_contribution(self.server.contributions, self.server.cases, user, kind, data)
 
 
+def default_store(artifacts, surface, requested=None):
+    if surface == 'corpus':
+        return requested or artifacts / 'db/corpus-lcb-ft.sqlite3'
+    current = artifacts / 'db/foundry.sqlite3'
+    locations = (current, artifacts / 'reasoning-foundry/tax-law-pilot-2/foundry.sqlite3',
+                 artifacts / 'reasoning-foundry/tax-law/foundry.sqlite3')
+    # A missing historical --store path must not silently create a second account store.
+    if requested is not None and (requested.exists() or requested.resolve() not in locations):
+        return requested
+    existing = [path for path in locations if path.exists()]
+    if not existing:
+        return current
+    if any(not existing[0].samefile(path) for path in existing[1:]):
+        raise ValueError('Deux bases Foundry distinctes. Choisissez la base avec --store.')
+    return existing[0]
+
+
 def main(surface='corpus'):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     is_foundry = surface == 'foundry'
     parser.add_argument('--port', type=int, default=8505 if is_foundry else 8503)
-    artifacts = ROOT / 'artifacts'
-    store = (artifacts / 'reasoning-foundry' / 'tax-law-pilot-2' / 'foundry.sqlite3' if is_foundry
-             else artifacts / 'db' / 'corpus-lcb-ft.sqlite3')
-    parser.add_argument('--store', type=Path, default=store)
+    parser.add_argument('--store', type=Path)
     parser.add_argument('--public-origin', type=public_origin)
     parser.add_argument('--create-user', metavar='EMAIL')
     parser.add_argument('--name', help='Nom affiché dans l’historique pour le compte créé.')
@@ -266,6 +280,10 @@ def main(surface='corpus'):
         parser.add_argument('--foundry-role', nargs=2, metavar=('EMAIL', 'ROLE'), help='Habiliter un compte de la copie locale.')
         parser.add_argument('--atelier', action='store_true', help='Ouvrir le circuit manuel sur une copie locale.')
     args = parser.parse_args()
+    try:
+        args.store = default_store(ROOT / 'artifacts', surface, args.store)
+    except ValueError as error:
+        parser.error(str(error))
     if is_foundry and args.atelier and args.public_origin:
         parser.error('L’atelier manuel utilise une copie locale.')
     if is_foundry and args.foundry_role:

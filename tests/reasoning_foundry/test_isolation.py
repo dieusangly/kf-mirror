@@ -72,6 +72,7 @@ def test_raw_and_incremental_replay_in_allowlisted_workspace(tmp_path, media):
     protected = [EXAMPLE / "reference.json", Path("scripts/aml_cft_reasoning.py"), Path("config/aml-cft-reasoning-datasets.json"),
                  Path("schemas/aml-cft-reasoning-schema-v1.json"), Path("data/manifest.json"),
                  Path("src/knowledge_foundry/knowledge_engineering/__init__.py"), Path("artifacts/db/corpus-lcb-ft.sqlite3"),
+                 Path("artifacts/db/foundry.sqlite3"),
                  Path("artifacts/reasoning-foundry/tax-law/foundry.sqlite3"),
                  Path("artifacts/reasoning-foundry/tax-law-pilot-2/foundry.sqlite3")]
     canary = tmp_path / "unshared-canary"

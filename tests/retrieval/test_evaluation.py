@@ -130,7 +130,7 @@ def test_anchor_typography_equivalence_preserves_words_and_accents():
 @pytest.mark.parametrize('mode', ['passage', 'passage-and-claim'])
 def test_cli_can_compare_search_without_ranking_calls(store, published, tmp_path, monkeypatch, trace, mode):
     import json
-    from scripts.evaluate_retrieval import main
+    from scripts.evaluation.evaluate_retrieval import main
     config, sid = published
     config['search']['rerank'] = True
     config['answer']['provider'] = 'openai'

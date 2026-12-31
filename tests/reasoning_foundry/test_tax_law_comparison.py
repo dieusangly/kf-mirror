@@ -5,13 +5,11 @@ from types import SimpleNamespace
 import pytest
 
 from knowledge_foundry.shared.hashing import stable_hash
-from knowledge_foundry.shared.paths import REPOSITORY_ROOT
 
 
 @pytest.fixture
-def comparison(monkeypatch):
-    monkeypatch.syspath_prepend(str(REPOSITORY_ROOT / "scripts"))
-    import compare_tax_law_pilot
+def comparison():
+    from scripts.training import compare_tax_law_pilot
 
     return compare_tax_law_pilot
 

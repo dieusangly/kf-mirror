@@ -122,7 +122,7 @@ def generate_summaries(context_dir, output_dir, config_path=ROOT / 'config/summa
     config = _json(config_path)
     validate_summary_settings(config)
     context_dir, output_dir = Path(context_dir), Path(output_dir)
-    cache_dir = Path(cache_dir) if cache_dir else ROOT / 'artifacts/summary-cache'
+    cache_dir = Path(cache_dir) if cache_dir else ROOT / 'artifacts/cache/summaries'
     if output_dir.exists():
         raise ValueError('summary output directory already exists; choose a fresh directory')
     for left, right in ((output_dir, context_dir), (cache_dir, context_dir), (cache_dir, output_dir)):

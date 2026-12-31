@@ -98,10 +98,10 @@ def render_document_search(*, local_only):
         store = PostgresStore()
         snapshots = [s for s in store.snapshots() if s['status'] == 'published']
     except ValueError:
-        st.error('Set KF_DATABASE_URL to connect to the document corpus. See doc/aml-cft-pipeline.md.')
+        st.error('Set KF_DATABASE_URL to connect to the document corpus. See doc/knowledge-engineering/pipeline.md.')
         st.stop()
     except Exception:
-        st.error('PostgreSQL is unavailable or migrations have not run. Follow doc/aml-cft-pipeline.md.')
+        st.error('PostgreSQL is unavailable or migrations have not run. Follow doc/knowledge-engineering/pipeline.md.')
         st.stop()
     if not snapshots:
         st.info('No published snapshots. Import validated artifacts, then explicitly publish the snapshot.')

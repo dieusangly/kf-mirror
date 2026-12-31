@@ -6,11 +6,17 @@ Depuis la racine du dépôt, lancez l’[app Reasoning Foundry](http://127.0.0.1
 .venv/bin/python apps/reasoning_foundry/app.py
 ```
 
-Foundry utilise `artifacts/reasoning-foundry/tax-law-pilot-2/foundry.sqlite3` pour les
+Foundry utilise `artifacts/db/foundry.sqlite3` pour les
 comptes, les habilitations et les avis, et charge le catalogue depuis l’édition
 fiscale épinglée. La connexion est obligatoire. Sur une base neuve, créez
 d’abord un compte local. Les options `--store` et `--port` permettent de
 choisir une autre base ou un autre port.
+
+Foundry reconnaît aussi les anciennes bases `foundry.sqlite3` dans
+`artifacts/reasoning-foundry/tax-law/` et `artifacts/reasoning-foundry/tax-law-pilot-2/`.
+Après migration, une commande qui mentionne un ancien chemin absent ouvre la
+base existante. Si plusieurs bases existent, choisissez un fichier avec
+`--store`. Utilisez ce même fichier comme source pour la copie de travail.
 
 ## Compte local
 
@@ -24,11 +30,13 @@ réponse. Utilisez votre compte existant ou créez-en un avec cette commande.
 
 ## Démonstration
 
-Explorer présente **20 cas de droit fiscal de Pilot 2**, issus du lot d’entraînement
-`20261218-t3-cases-001`. Chaque sujet comprend un cas facile, un cas moyen et sa
-variante, ainsi qu’un cas difficile. Les réponses et explications sont les versions
-relues indépendamment à T3. Les 100 cas de test restent dans l’évaluation scellée.
-[Lot T3](../../artifacts/reasoning-foundry/tax-law-pilot-2/20261218-t3-cases-001/README.md)
+Explorer présente uniquement **20 cas d’entraînement du Pilot 4** issus de
+[l’export D](../../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t3-export-001/README.md).
+Chacun des cinq sujets comprend un cas facile, un cas moyen et sa variante,
+ainsi qu’un cas difficile. Le Pilot 4 a conservé les identifiants `P2-…`, les
+énoncés et les réponses. Les [explications révisées](../../artifacts/reasoning-foundry/tax-law-pilot-4/20261229-t2-explanations-001/README.md)
+ont fait l’objet d’une relecture indépendante par IA. Explorer ne charge aucun
+cas de validation ou de test.
 
 1. Dans **Explorer**, utilisez **Affiner par typologie** pour filtrer les sujets et problèmes. Ouvrez par exemple le [cas d’amortissement d’un véhicule](http://127.0.0.1:8505/?case=P2-CH-07.2%401) et sa variante.
 2. Lisez la question, les faits et les sources. **Réponse** donne les conclusions retenues. Ouvrez **Raisonnement** pour suivre les liens par étape, et **Justification de la réponse** pour lire les justifications, les informations manquantes et les alternatives. **Provenance et relecture** identifie le lot, les versions et le motif de la décision documentaire.
@@ -46,19 +54,22 @@ Une fiche sans lien de variante n’a pas de badge.
 Le catalogue `foundry-cases-1` utilise `domain` et `case`. Pour un cas, `domains`
 contient les identifiants de domaines, `variant_of` désigne la version du cas de
 base ou vaut `null`, et `group` conserve le groupe de partition. Le bloc `origin`
-fixe le lot, la version et l’empreinte de la fiche consultable. La relecture T3
+fixe le lot, la version et l’empreinte de la fiche consultable. Le manifeste T3
 conserve les empreintes des données originales. Le catalogue ne recopie pas les réponses. Les contrats et lots rf-2 conservent leurs champs `family`
 et `scenario` pour la compatibilité. Les fiches fiscales acceptent aussi les liens `?scenario=…`.
 
 Pour reproduire le catalogue des cas consultables à partir de l’édition locale :
 
 ```sh
-.venv/bin/python -B scripts/export_foundry_case_catalog.py > /tmp/foundry-case-catalog.json
+.venv/bin/python -B scripts/reasoning/export_foundry_case_catalog.py > /tmp/foundry-case-catalog.json
 ```
 
-Foundry contrôle les empreintes du lot T3 d’entraînement et du registre T1,
-les décisions de relecture, les sources et les extraits avant de projeter les
-fiches sélectionnées. Le catalogue de consultation est généré à partir de ces données.
+Installez les lots locaux `20261229-t1-migration-001` (dossiers d’entraînement et
+sources), `20261229-t2-explanations-001` (explications et relectures) et
+`20261229-t3-export-001` (manifeste et `train-d.jsonl`) dans
+`artifacts/reasoning-foundry/tax-law-pilot-4/`. Foundry vérifie les empreintes
+et la décision finale de chaque fiche sélectionnée. Si le lot T3 manque,
+le catalogue reste indisponible.
 
 Le test de démarrage et d’habilitation installe une édition dans un répertoire
 temporaire sans historique.
@@ -71,15 +82,23 @@ PYTHONPATH=src:tests .venv/bin/python -B -m pytest -q tests/reasoning_foundry/te
 
 L’atelier active le circuit manuel distinct. Utilisez une copie SQLite privée
 avec les manifestes, éditions originales et reçus de calcul d’origine.
+Si vous avez choisi une base avec `--store`, indiquez le même chemin dans
+`RF_STORE` avant la copie. Sinon, le script recherche la base comme le lanceur.
 
 ```sh
-RF_WORK=$(mktemp -d)
-.venv/bin/python - "$RF_WORK/atelier.sqlite" <<'PY'
+RF_WORK=$(mktemp -d) &&
+PYTHONPATH=src .venv/bin/python - "$RF_WORK/atelier.sqlite" "${RF_STORE:-}" <<'PY' &&
 from contextlib import closing
+from pathlib import Path
 import sqlite3
 import sys
 
-with closing(sqlite3.connect("file:artifacts/reasoning-foundry/tax-law-pilot-2/foundry.sqlite3?mode=ro", uri=True)) as source, \
+from knowledge_foundry.applications.contributors.http import default_store
+from knowledge_foundry.shared.paths import REPOSITORY_ROOT
+
+requested = Path(sys.argv[2]) if sys.argv[2] else None
+store = default_store(REPOSITORY_ROOT / "artifacts", "foundry", requested)
+with closing(sqlite3.connect(store.resolve().as_uri() + "?mode=ro", uri=True)) as source, \
      closing(sqlite3.connect(sys.argv[1])) as target:
     source.backup(target)
 PY
@@ -99,7 +118,7 @@ Téléchargez son paquet, déclarez le lancement, puis importez le résultat JSO
 (`result` et `changes`). Examinez l’impact, consignez les revues par version
 et validez une nouvelle version interne uniquement avec l’habilitation requise.
 Après un changement de mode, revérifiez l’autorisation. Consultez les
-[contrats et la consigne opérateur](../../doc/reasoning-foundry.md#manual-contributors-operation).
+[contrats et la consigne opérateur](../../doc/reasoning-foundry/contracts-and-workflow.md#manual-contributors-operation).
 
 Pour exercer ce parcours sans les données internes, générez le lot fictif dans une autre base.
 

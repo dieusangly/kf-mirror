@@ -229,12 +229,12 @@ def test_sequence_keeps_history_order_and_cannot_run_concurrently(setup):
 
 @pytest.mark.parametrize('quiet', [False, True])
 def test_cli_workers_progress_default_checkpoint_and_resume(setup, tmp_path, monkeypatch, capsys, quiet):
-    from scripts.evaluate_retrieval import main
+    from scripts.evaluation.evaluate_retrieval import main
 
     Assistant, cases = setup
     assistant = Assistant()
-    monkeypatch.setattr('scripts.evaluate_retrieval.PostgresStore', lambda: assistant.store)
-    monkeypatch.setattr('scripts.evaluate_retrieval.DocumentAssistant', lambda *args: assistant)
+    monkeypatch.setattr('scripts.evaluation.evaluate_retrieval.PostgresStore', lambda: assistant.store)
+    monkeypatch.setattr('scripts.evaluation.evaluate_retrieval.DocumentAssistant', lambda *args: assistant)
     cfg, casefile, output = (tmp_path / name for name in ['config.json', 'cases.json', 'report.json'])
     cfg.write_text(json.dumps(assistant.config))
     casefile.write_text(json.dumps(cases))
@@ -256,9 +256,9 @@ def test_cli_workers_progress_default_checkpoint_and_resume(setup, tmp_path, mon
 
 @pytest.mark.parametrize('extra', [['--workers', '0'], ['--sequence', '--workers', '2']])
 def test_cli_invalid_worker_options_fail_before_database(tmp_path, monkeypatch, extra):
-    from scripts.evaluate_retrieval import main
+    from scripts.evaluation.evaluate_retrieval import main
 
-    monkeypatch.setattr('scripts.evaluate_retrieval.PostgresStore', lambda: pytest.fail('invalid arguments must fail early'))
+    monkeypatch.setattr('scripts.evaluation.evaluate_retrieval.PostgresStore', lambda: pytest.fail('invalid arguments must fail early'))
     with pytest.raises(SystemExit) as error:
         main(['--corpus', 'animals', '--cases', 'unused.json', '--output', str(tmp_path / 'report.json'), *extra])
     assert error.value.code == 2

@@ -11,8 +11,8 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from knowledge_foundry.assistant.datasets import DatasetRegistry, digest
-from scripts.evaluate_reasoning_assistant_inputs import execute_questions, save
-from test_reasoning_assistant import QUESTIONS, decision, runtime_prompt, FixtureEmbeddings, make_assistant
+from scripts.evaluation.evaluate_reasoning_assistant_inputs import execute_questions, save
+from tests.assistant.test_reasoning_assistant import QUESTIONS, decision, runtime_prompt, FixtureEmbeddings, make_assistant
 
 
 def smoke_cases():
@@ -68,7 +68,7 @@ def main():
     pins = {'mocked_models': True, 'external_calls': 0,
             'fixture_sha256': digest(Path('tests/fixtures/reasoning-assistant-runtime-v1.json'))}
     pins['mock_code'] = {str(path): digest(path) for path in
-                         [Path(__file__), Path('tests/test_reasoning_assistant.py')]}
+                         [Path(__file__), Path('tests/assistant/test_reasoning_assistant.py')]}
     summary = execute_questions(ControlledAssistant(), subset, args.output, pins,
                                 max_prompts=len(subset), budget=1, reserve=0)
     summary.update(evidence_kind='mocked orchestration; not real-model quality',

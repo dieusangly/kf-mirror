@@ -39,7 +39,7 @@ def load_questions(directory=DATASET):
 
 def identity(config, agreement, directory=DATASET):
     files = list((ROOT / 'src').rglob('*.py'))
-    files += list((ROOT / 'scripts').glob('*.py'))
+    files += list((ROOT / 'scripts').rglob('*.py'))
     files += list((ROOT / 'src/knowledge_foundry/prompts').glob('assistant_*.txt'))
     files += [ROOT / 'config/aml-cft-reasoning-vocabulary.json', ROOT / config['datasets_path'],
               ROOT / config['documents']['retrieval_config']]

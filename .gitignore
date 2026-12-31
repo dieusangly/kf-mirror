@@ -13,4 +13,4 @@ __pycache__/
 **/artifacts/*
 !/artifacts/README.md
 /.cache/tax-law/
-scripts/gpu-training/**/run-details.txt
+run-details.txt

@@ -30,7 +30,7 @@ from knowledge_foundry.reasoning_foundry.extensions import (
 from knowledge_foundry.shared.paths import REPOSITORY_ROOT as ROOT
 from knowledge_foundry.storage.accounts import connect
 from knowledge_foundry.storage.foundry import StoredSession
-from test_contributors_auth import PASSWORD, login, request
+from tests.applications.test_contributors_auth import PASSWORD, login, request
 from test_isolation import DISTRIBUTIONS, PACKAGE, sandbox
 
 
@@ -356,6 +356,7 @@ runpy.run_path('examples/reasoning-foundry/manual_fixture.py',run_name='__main__
         [
             str(canary),
             str(ROOT / "artifacts/db/corpus-lcb-ft.sqlite3"),
+            str(ROOT / "artifacts/db/foundry.sqlite3"),
             str(ROOT / "artifacts/reasoning-foundry/tax-law/foundry.sqlite3"),
             str(ROOT / "artifacts/reasoning-foundry/tax-law-pilot-2/foundry.sqlite3"),
         ],
